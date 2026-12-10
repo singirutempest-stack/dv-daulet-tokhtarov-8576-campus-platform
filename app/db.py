@@ -17,6 +17,7 @@ class Item(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     title: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(Text, default="")
+    language: Mapped[str] = mapped_column(String(50), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(UTC).replace(tzinfo=None))
     attachment_key: Mapped[str | None] = mapped_column(String(300), nullable=True)
     attachment_name: Mapped[str | None] = mapped_column(String(200), nullable=True)

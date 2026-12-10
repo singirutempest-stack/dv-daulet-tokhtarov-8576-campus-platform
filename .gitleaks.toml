@@ -1,0 +1,12 @@
+# gitleaks config: default rules plus one allowlist.
+# These lines hold the NAMES of Kubernetes Secrets and Secret Manager entries
+# (all start with the variant prefix), never their values.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Secret names with the dv-daulet-tokhtarov-8576 prefix, not secret values"
+regexTarget = "line"
+regexes = [
+  '''^\s*(key|existingSecret|envFromSecret|name):\s+dv-daulet-tokhtarov-8576-[a-z0-9-]+\s*(#.*)?$''',
+]
