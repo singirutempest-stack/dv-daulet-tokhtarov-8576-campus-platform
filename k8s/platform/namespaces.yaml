@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dv-daulet-tokhtarov-8576-prod
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dv-daulet-tokhtarov-8576-staging
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dv-daulet-tokhtarov-8576-mon # Prometheus, Alertmanager, Grafana, Loki, Alloy
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dv-daulet-tokhtarov-8576-eso # External Secrets Operator

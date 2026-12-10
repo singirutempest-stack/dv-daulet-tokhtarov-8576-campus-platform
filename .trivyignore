@@ -4,3 +4,7 @@
 # (Cloud NAT serves only the private subnet). Ingress to it is closed except SSH from the
 # IAP range 35.235.240.0/20, see infra/network.tf.
 AVD-GCP-0031
+
+# backup CronJob: ops/backup.sh runs pg_dump through kubectl exec, so its Role needs pods/exec.
+# The Role is limited by resourceNames to the single PostgreSQL pod in the prod namespace.
+AVD-KSV-0053

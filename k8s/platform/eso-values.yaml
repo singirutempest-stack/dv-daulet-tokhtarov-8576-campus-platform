@@ -1,0 +1,11 @@
+# helm: external-secrets/external-secrets
+serviceAccount:
+  name: external-secrets # must match the Workload Identity principal in infra/iam.tf
+resources:
+  requests: { cpu: 20m, memory: 64Mi }
+webhook:
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+certController:
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }

@@ -1,0 +1,20 @@
+# Staging: deployed by CD on every merge to main. One replica, local file storage,
+# its own small PostgreSQL. No ingress: reach it with kubectl port-forward.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: dv-daulet-tokhtarov-8576-staging
+namePrefix: dv-daulet-tokhtarov-8576-
+resources:
+  - ../../base
+replicas:
+  - name: dv-daulet-tokhtarov-8576-app
+    count: 1
+configMapGenerator:
+  - name: app-config
+    behavior: merge
+    envs:
+      - version.properties
+images:
+  - name: language-courses
+    newName: language-courses
+    newTag: set-by-ci
