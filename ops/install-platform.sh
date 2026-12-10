@@ -41,3 +41,11 @@ kubectl apply -f monitoring/alerts.yaml
 kubectl -n "$MON" create configmap "$PREFIX-dashboards" --from-file=monitoring/dashboards/ --dry-run=client -o yaml |
   kubectl label --local -f - grafana_dashboard=1 -o yaml | kubectl apply -f -
 echo "monitoring ready: kubectl -n $MON port-forward svc/$PREFIX-grafana 3000:80"
+
+# --- logging: Loki (7 day retention) + Alloy ---
+helm repo add grafana https://grafana.github.io/helm-charts >/dev/null
+helm repo update >/dev/null
+helm upgrade --install "$PREFIX-loki" grafana/loki -n "$MON" -f monitoring/loki-values.yaml --wait --timeout 10m
+helm upgrade --install "$PREFIX-alloy" grafana/alloy -n "$MON" -f monitoring/alloy-values.yaml \
+  --set-file alloy.configMap.content=monitoring/alloy-config.alloy --wait --timeout 5m
+echo "logging ready: Grafana > Explore > Loki > {namespace=\"$PREFIX-prod\"} | json | request_id=\"<id>\""

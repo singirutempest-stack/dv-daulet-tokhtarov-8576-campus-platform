@@ -2,6 +2,14 @@
 
 All notable changes to this project. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [SemVer](https://semver.org/).
 
+## [0.2.0]
+
+### Added
+- Monitoring: kube-prometheus-stack scrapes the app `/metrics`, node-exporter and postgres-exporter; Grafana dashboard in `monitoring/dashboards/`.
+- Alert rules: 5xx error rate above 2 %, p95 latency above 800 ms, PostgreSQL down, pod restarts.
+- Logging: Loki (single binary, 7 day retention) and Grafana Alloy ship logs from every pod; Grafana panel filters app logs by `request_id`.
+- Grafana reads the database through the read-only `app_ro` role.
+
 ## [0.1.0]
 
 ### Added
