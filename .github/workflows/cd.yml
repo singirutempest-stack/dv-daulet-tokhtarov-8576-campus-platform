@@ -1,0 +1,105 @@
+# main   -> build, push <sha> tag, deploy to staging
+# v* tag -> add the semver tag to the same image, deploy to production after approval
+#           (the "production" GitHub Environment has a required reviewer)
+# manual -> redeploy any existing tag to staging or production: this is the rollback
+#           gh workflow run cd.yml -f environment=production -f tag=v1.0.0
+name: cd
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Where to deploy
+        type: choice
+        options: [staging, production]
+        required: true
+      tag:
+        description: Existing image tag (git SHA or vX.Y.Z)
+        required: true
+
+permissions:
+  contents: read
+  id-token: write # OIDC token for Workload Identity Federation, no JSON keys
+
+concurrency:
+  group: cd-${{ github.event.inputs.environment || (startsWith(github.ref, 'refs/tags/') && 'production') || 'staging' }}
+  cancel-in-progress: false
+
+env:
+  PREFIX: dv-daulet-tokhtarov-8576
+  ZONE: us-central1-a
+  REGISTRY: us-central1-docker.pkg.dev
+  IMAGE: us-central1-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/dv-daulet-tokhtarov-8576/language-courses
+
+jobs:
+  build:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_CI_SA }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
+      - run: gcloud auth configure-docker "$REGISTRY" --quiet
+      - run: docker build -t "$IMAGE:$GITHUB_SHA" .
+      - run: docker push "$IMAGE:$GITHUB_SHA"
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_CI_SA }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
+      # the tagged commit went through main, so its <sha> image already exists and passed CI
+      - run: gcloud artifacts docker tags add "$IMAGE:$GITHUB_SHA" "$IMAGE:$GITHUB_REF_NAME"
+
+  deploy:
+    needs: [build, release]
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    environment: ${{ (startsWith(github.ref, 'refs/tags/v') || github.event.inputs.environment == 'production') && 'production' || 'staging' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: Pick tag and target
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          INPUT_ENV: ${{ github.event.inputs.environment }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then TAG="$INPUT_TAG"; ENV_NAME="$INPUT_ENV"
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then TAG="$GITHUB_REF_NAME"; ENV_NAME=production
+          else TAG="$GITHUB_SHA"; ENV_NAME=staging; fi
+          [ "$TAG" != latest ] || { echo "never deploy latest" >&2; exit 1; }
+          if [ "$ENV_NAME" = production ]; then OVERLAY=prod; else OVERLAY=staging; fi
+          SHA=$(git rev-parse --verify --quiet "$TAG^{commit}" || echo "$TAG")
+          { echo "TAG=$TAG"; echo "SHA=$SHA"; echo "OVERLAY=$OVERLAY"; echo "NS=$PREFIX-$OVERLAY"; } >> "$GITHUB_ENV"
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_CI_SA }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
+        with:
+          install_components: gke-gcloud-auth-plugin
+      - run: gcloud artifacts docker images describe "$IMAGE:$TAG" --format='value(image_summary.digest)'
+      - run: gcloud container clusters get-credentials "$PREFIX-gke" --zone "$ZONE" --project "${{ vars.GCP_PROJECT_ID }}" --dns-endpoint
+      - name: Render and apply k8s/overlays/${{ env.OVERLAY }}
+        working-directory: k8s/overlays/${{ env.OVERLAY }}
+        run: |
+          cp ../../../ops/backup.sh .
+          kustomize edit set image "language-courses=$IMAGE:$TAG"
+          printf 'APP_VERSION=%s\nGIT_SHA=%s\n' "$TAG" "$SHA" > version.properties
+          kustomize build . | kubectl apply -f -
+      - run: kubectl -n "$NS" rollout status "deployment/$PREFIX-app" --timeout=5m
+      - name: Smoke test
+        run: |
+          kubectl -n "$NS" exec "deployment/$PREFIX-app" -- python -c \
+            "import urllib.request as u; print(u.urlopen('http://127.0.0.1:8000/readyz').read().decode()); print(u.urlopen('http://127.0.0.1:8000/info').read().decode())"
