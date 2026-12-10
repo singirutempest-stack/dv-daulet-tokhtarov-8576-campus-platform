@@ -1,0 +1,67 @@
+# helm: prometheus-community/kube-prometheus-stack, release dv-daulet-tokhtarov-8576-kps
+fullnameOverride: dv-daulet-tokhtarov-8576 # the chart cuts this to 26 chars, so no suffix
+
+# GKE runs the control plane; these targets cannot be scraped
+kubeEtcd: { enabled: false }
+kubeControllerManager: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeProxy: { enabled: false }
+defaultRules:
+  rules:
+    etcd: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
+    kubeControllerManager: false
+    kubeProxy: false
+
+prometheus:
+  prometheusSpec:
+    # pick up ServiceMonitors and rules from every namespace, not only this release's
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    retention: 7d
+    resources:
+      requests: { cpu: 100m, memory: 400Mi }
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 10Gi
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests: { cpu: 10m, memory: 32Mi }
+
+kube-state-metrics:
+  fullnameOverride: dv-daulet-tokhtarov-8576-kube-state-metrics
+prometheus-node-exporter:
+  fullnameOverride: dv-daulet-tokhtarov-8576-node-exporter
+
+grafana:
+  fullnameOverride: dv-daulet-tokhtarov-8576-grafana
+  admin:
+    existingSecret: dv-daulet-tokhtarov-8576-grafana # from Secret Manager via External Secrets
+    userKey: admin-user
+    passwordKey: admin-password
+  envFromSecret: dv-daulet-tokhtarov-8576-grafana # APP_RO_PASSWORD for the datasource below
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      searchNamespace: ALL
+  additionalDataSources:
+    # reporting goes through the read-only role
+    - name: language-courses-db
+      uid: language-courses-db
+      type: grafana-postgresql-datasource
+      url: dv-daulet-tokhtarov-8576-postgres.dv-daulet-tokhtarov-8576-prod.svc:5432
+      user: app_ro
+      jsonData:
+        database: campus
+        sslmode: disable
+      secureJsonData:
+        password: $APP_RO_PASSWORD

@@ -28,3 +28,16 @@ sed "s/PROJECT_ID/$PROJECT/" k8s/platform/cluster-secret-store.yaml | kubectl ap
 
 kubectl wait clustersecretstore "$PREFIX-gcp" --for=condition=Ready --timeout=120s
 echo "platform ready: namespaces, CI RBAC, External Secrets"
+
+# --- monitoring: Prometheus, Alertmanager, Grafana (kube-prometheus-stack) ---
+MON="$PREFIX-mon"
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts >/dev/null
+helm repo update >/dev/null
+kubectl apply -f monitoring/grafana-secret.yaml
+kubectl -n "$MON" wait externalsecret "$PREFIX-grafana" --for=condition=Ready --timeout=120s
+helm upgrade --install "$PREFIX-kps" prometheus-community/kube-prometheus-stack -n "$MON" \
+  -f monitoring/kps-values.yaml --wait --timeout 15m
+kubectl apply -f monitoring/alerts.yaml
+kubectl -n "$MON" create configmap "$PREFIX-dashboards" --from-file=monitoring/dashboards/ --dry-run=client -o yaml |
+  kubectl label --local -f - grafana_dashboard=1 -o yaml | kubectl apply -f -
+echo "monitoring ready: kubectl -n $MON port-forward svc/$PREFIX-grafana 3000:80"
