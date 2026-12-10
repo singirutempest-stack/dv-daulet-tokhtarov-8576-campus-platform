@@ -1,0 +1,4 @@
+# cp terraform.tfvars.example terraform.tfvars   (terraform.tfvars is git-ignored)
+project_id  = "dv-daulet-tokhtarov-8576-final"
+admin_cidr  = "203.0.113.10/32" # curl -s ifconfig.me
+github_repo = "<your-github-user>/dv-daulet-tokhtarov-8576-campus-platform"

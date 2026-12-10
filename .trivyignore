@@ -1,1 +1,6 @@
 # Accepted findings for trivy config / trivy image. One ID per line, each with a reason above it.
+
+# ops VM: it is the only machine in the public subnet and needs an external IP for egress
+# (Cloud NAT serves only the private subnet). Ingress to it is closed except SSH from the
+# IAP range 35.235.240.0/20, see infra/network.tf.
+AVD-GCP-0031

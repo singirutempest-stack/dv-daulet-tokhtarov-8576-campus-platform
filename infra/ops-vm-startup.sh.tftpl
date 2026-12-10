@@ -1,0 +1,39 @@
+#!/bin/bash
+# GCE startup script (runs as root on every boot). Rendered by Terraform.
+set -euo pipefail
+
+cat > /usr/local/bin/healthcheck.sh <<'HEALTHCHECK'
+${healthcheck}
+HEALTHCHECK
+chmod 755 /usr/local/bin/healthcheck.sh
+
+cat > /usr/local/bin/healthcheck-from-metadata.sh <<'WRAPPER'
+#!/bin/bash
+set -euo pipefail
+url=$(curl -fs -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/instance/attributes/app-url || true)
+if [ -z "$url" ]; then echo "app-url metadata not set yet, skipping"; exit 0; fi
+exec /usr/local/bin/healthcheck.sh "$url"
+WRAPPER
+chmod 755 /usr/local/bin/healthcheck-from-metadata.sh
+
+cat > /etc/systemd/system/healthcheck.service <<'UNIT'
+[Unit]
+Description=Probe language-courses /healthz and /readyz
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/healthcheck-from-metadata.sh
+UNIT
+
+cat > /etc/systemd/system/healthcheck.timer <<'UNIT'
+[Unit]
+Description=Run healthcheck every 5 minutes
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+[Install]
+WantedBy=timers.target
+UNIT
+
+systemctl daemon-reload
+systemctl enable --now healthcheck.timer
+echo "ops VM bootstrap done"
