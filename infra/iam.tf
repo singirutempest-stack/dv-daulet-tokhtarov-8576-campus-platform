@@ -40,6 +40,8 @@ resource "google_secret_manager_secret_iam_member" "eso" {
   secret_id = each.value.id
   role      = "roles/secretmanager.secretAccessor"
   member    = "${local.k8s_principal}/ns/${var.prefix}-eso/sa/external-secrets"
+  # the <project>.svc.id.goog pool exists only after the cluster with Workload Identity is created
+  depends_on = [google_container_cluster.main]
 }
 
 resource "google_storage_bucket_iam_member" "backup_job" {
@@ -47,6 +49,8 @@ resource "google_storage_bucket_iam_member" "backup_job" {
   bucket   = google_storage_bucket.backups.name
   role     = each.key
   member   = "${local.k8s_principal}/ns/${local.prod_ns}/sa/${var.prefix}-backup"
+  # the <project>.svc.id.goog pool exists only after the cluster with Workload Identity is created
+  depends_on = [google_container_cluster.main]
 }
 
 resource "google_storage_bucket_iam_member" "app_files" {
@@ -54,6 +58,8 @@ resource "google_storage_bucket_iam_member" "app_files" {
   bucket   = google_storage_bucket.files.name
   role     = each.key
   member   = "${local.k8s_principal}/ns/${local.prod_ns}/sa/${var.prefix}-app"
+  # the <project>.svc.id.goog pool exists only after the cluster with Workload Identity is created
+  depends_on = [google_container_cluster.main]
 }
 
 # --- GitHub Actions: Workload Identity Federation, no JSON keys ---
