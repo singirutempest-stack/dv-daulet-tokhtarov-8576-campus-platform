@@ -1,0 +1,26 @@
+# Prod: deployed when a v* tag is approved in the "production" GitHub Environment.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: dv-daulet-tokhtarov-8576-prod
+namePrefix: dv-daulet-tokhtarov-8576-
+resources:
+  - ../../base
+  - ingress.yaml
+  - hpa.yaml
+  - backup-cronjob.yaml
+configMapGenerator:
+  - name: app-config
+    behavior: merge
+    envs:
+      - version.properties
+    literals:
+      - STORAGE_BACKEND=gcs
+      - BUCKET=dv-daulet-tokhtarov-8576-files
+  # ops/backup.sh is copied here by the deploy step (kustomize does not read files outside this folder)
+  - name: ops-scripts
+    files:
+      - backup.sh
+images:
+  - name: language-courses
+    newName: language-courses
+    newTag: set-by-ci

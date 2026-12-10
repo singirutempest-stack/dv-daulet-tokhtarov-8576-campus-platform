@@ -1,0 +1,89 @@
+# Nightly backup on the variant schedule (27 2 * * * UTC). Runs ops/backup.sh with kubectl + gcloud.
+# The pod gets bucket access through Workload Identity (see infra/iam.tf), no keys.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: backup
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: backup
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["pods/exec"]
+    resourceNames: ["dv-daulet-tokhtarov-8576-postgres-0"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: backup
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: backup
+subjects:
+  - kind: ServiceAccount
+    name: backup
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup
+spec:
+  schedule: "27 2 * * *" # variant backup_cron_utc
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          serviceAccountName: backup
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: backup
+              image: gcr.io/google.com/cloudsdktool/google-cloud-cli:stable
+              command: ["bash", "/ops/backup.sh", "dv-daulet-tokhtarov-8576-prod", "dv-daulet-tokhtarov-8576-backups"]
+              env:
+                - name: CLOUDSDK_CONFIG
+                  value: /tmp/gcloud
+                - name: HOME
+                  value: /tmp
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  cpu: 500m
+                  memory: 512Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: ops
+                  mountPath: /ops
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: ops
+              configMap:
+                name: ops-scripts
+            - name: tmp
+              emptyDir: {}

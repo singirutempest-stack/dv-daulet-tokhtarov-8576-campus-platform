@@ -1,0 +1,14 @@
+# CI (GitHub Actions, through Workload Identity Federation) gets the built-in "admin" role plus
+# these CRDs, and only inside the prod and staging namespaces. The RoleBindings are created by
+# ops/install-platform.sh because they need the CI service account email (project id).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: dv-daulet-tokhtarov-8576-ci-crds
+rules:
+  - apiGroups: ["external-secrets.io"]
+    resources: ["externalsecrets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["monitoring.coreos.com"]
+    resources: ["servicemonitors", "podmonitors"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]

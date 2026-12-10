@@ -1,0 +1,13 @@
+# GKE Ingress: an external HTTP load balancer, the only public entry point.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: app
+  annotations:
+    kubernetes.io/ingress.class: gce
+spec:
+  defaultBackend:
+    service:
+      name: app
+      port:
+        number: 80

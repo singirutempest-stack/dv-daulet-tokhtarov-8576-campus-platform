@@ -18,3 +18,5 @@ data/
 # keys
 *.pem
 *.key
+# copied from ops/backup.sh at deploy time (kustomize reads files only inside the overlay)
+k8s/overlays/prod/backup.sh

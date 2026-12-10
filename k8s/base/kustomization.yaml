@@ -1,0 +1,30 @@
+# Shared by both environments. The overlays add the variant prefix to every name.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: language-courses
+resources:
+  - app.yaml
+  - external-secrets.yaml
+  - postgres/statefulset.yaml
+  - network-policy.yaml
+configMapGenerator:
+  - name: app-config
+    literals:
+      - APP_NAME=language-courses
+      - APP_OWNER=Tokhtarov Daulet
+      - LOG_LEVEL=INFO
+      - LOG_FORMAT=json
+      - PASSWORD_MIN_LENGTH=15
+      - PASSWORD_REQUIRE_SYMBOL=false
+      - DB_URL=postgresql+psycopg://app_rw:${DB_PASSWORD}@dv-daulet-tokhtarov-8576-postgres:5432/campus
+      - STORAGE_BACKEND=local
+      - BUCKET=/app/data/uploads
+  - name: postgres-init
+    files:
+      - postgres/10-roles.sh
+images:
+  - name: language-courses
+    newName: language-courses
+    newTag: set-by-ci

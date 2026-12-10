@@ -1,0 +1,25 @@
+# PostgreSQL accepts connections only from the app pods in its namespace and from the
+# monitoring namespace (Prometheus scrapes the exporter, Grafana reads as app_ro).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: postgres
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: app
+      ports:
+        - port: 5432
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: dv-daulet-tokhtarov-8576-mon
+      ports:
+        - port: 5432
+        - port: 9187
