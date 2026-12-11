@@ -200,12 +200,22 @@ make venv && make test && make lint
 
 Estimate for us-central1 (confirm in the Google Cloud Pricing Calculator, the link goes into the report): 3 x e2-medium Spot nodes about $22/month, HTTP load balancer about $18, Cloud NAT about $3, disks about $5, the ops VM external IP about $4. The GKE management fee for one zonal cluster is covered by the free tier credit and the e2-micro ops VM is Always Free. Total about $52/month, about $1.70 a day. I keep the platform up only while I record evidence and destroy it afterwards.
 
-Teardown:
+Teardown between sessions (stops everything that costs money, keeps the free parts): `ops/teardown.sh <project-id>` does these steps.
 
 ```bash
 # namespaces first: this deletes the Ingress (load balancer) and the PVCs (disks) that GKE created outside Terraform
-kubectl delete namespace dv-daulet-tokhtarov-8576-prod dv-daulet-tokhtarov-8576-staging dv-daulet-tokhtarov-8576-mon
-cd infra && terraform destroy
+kubectl delete namespace dv-daulet-tokhtarov-8576-prod dv-daulet-tokhtarov-8576-staging dv-daulet-tokhtarov-8576-mon dv-daulet-tokhtarov-8576-eso
+terraform -chdir=infra destroy -target=google_container_cluster.main -target=google_compute_router_nat.nat -target=google_compute_instance.ops
 gcloud compute disks list --filter="name~pvc"                    # must be empty
 gcloud compute forwarding-rules list                             # must be empty
+```
+
+The VPC, service accounts, the Workload Identity pool, the registry with its images, the buckets and the secrets stay; together they cost cents a month. A deleted Workload Identity pool keeps its ID reserved for 30 days, so a full `terraform destroy` would block the next `terraform apply` with the same names. For a full teardown run `terraform -chdir=infra destroy` and then delete the project.
+
+Bring it back (about 25 minutes), then deploy the release:
+
+```bash
+ops/up.sh <project-id> <billing-account> singirutempest-stack/dv-daulet-tokhtarov-8576-campus-platform
+gh workflow run cd.yml -f environment=staging -f tag=v1.0.2
+gh workflow run cd.yml -f environment=production -f tag=v1.0.2     # approve it in the Actions tab
 ```
