@@ -1,4 +1,4 @@
-# network  (2026-12-11T02:33:41Z)
+# network  (2026-12-11T03:03:58Z)
 
 $ gcloud compute networks subnets list --filter='network~dv-daulet-tokhtarov-8576-vpc' --format='table(name,region,ipCidrRange,secondaryIpRanges[].ipCidrRange)'
 NAME: dv-daulet-tokhtarov-8576-private
@@ -80,15 +80,13 @@ NAT_IP:
 
 $ kubectl -n dv-daulet-tokhtarov-8576-prod get svc dv-daulet-tokhtarov-8576-postgres
 NAME                                TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)             AGE
-dv-daulet-tokhtarov-8576-postgres   ClusterIP   10.197.43.213   <none>        5432/TCP,9187/TCP   31m
+dv-daulet-tokhtarov-8576-postgres   ClusterIP   10.197.43.213   <none>        5432/TCP,9187/TCP   62m
 
-$ timeout 8 nc -vz -w 5 136.81.55.58 5432
-timeout: failed to run command ‘nc’: No such file or directory
-(exit code 127)
+$ timeout 6 bash -c '</dev/tcp/136.81.55.58/5432' && echo open || echo 'closed or filtered'
+closed or filtered
 
-$ timeout 8 nc -vz -w 5 10.197.16.5 5432
-timeout: failed to run command ‘nc’: No such file or directory
-(exit code 127)
+$ timeout 6 bash -c '</dev/tcp/10.197.16.5/5432' && echo open || echo 'closed or filtered'
+closed or filtered
 
 $ kubectl -n dv-daulet-tokhtarov-8576-staging run np-probe --rm -i --restart=Never --image=busybox:1.37 -- nc -vz -w 3 dv-daulet-tokhtarov-8576-postgres.dv-daulet-tokhtarov-8576-prod 5432
 All commands and output from this session will be recorded in container logs, including credentials and sensitive information passed through the command prompt.

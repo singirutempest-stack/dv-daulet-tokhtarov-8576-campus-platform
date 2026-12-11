@@ -1,25 +1,11 @@
-# terraform_plan  (2026-12-11T02:56:42Z)
+# terraform_plan  (2026-12-11T03:04:34Z)
 
 $ terraform -chdir=infra plan -input=false -no-color | tail -5
 
-Error: Error when reading or editing Storage Bucket "dv-daulet-tokhtarov-8576-backups": Get "https://storage.googleapis.com/storage/v1/b/dv-daulet-tokhtarov-8576-backups?alt=json&prettyPrint=false": dial tcp [2404:6800:4008:c02::cf]:443: connect: cannot assign requested address
+No changes. Your infrastructure matches the configuration.
 
-  with google_storage_bucket.backups,
-  on registry-storage-secrets.tf line 25, in resource "google_storage_bucket" "backups":
-  25: resource "google_storage_bucket" "backups" {
-
-
-Error: Error when reading or editing Storage Bucket "dv-daulet-tokhtarov-8576-files": Get "https://storage.googleapis.com/storage/v1/b/dv-daulet-tokhtarov-8576-files?alt=json&prettyPrint=false": dial tcp [2404:6800:4008:c02::cf]:443: connect: cannot assign requested address
-
-  with google_storage_bucket.files,
-  on registry-storage-secrets.tf line 42, in resource "google_storage_bucket" "files":
-  42: resource "google_storage_bucket" "files" {
-
-google_secret_manager_secret_iam_member.eso["grafana-admin-password"]: Refreshing state... [id=projects/dv-daulet-tokhtarov-8576-final/secrets/dv-daulet-tokhtarov-8576-grafana-admin-password/roles/secretmanager.secretAccessor/principal://iam.googleapis.com/projects/376808125599/locations/global/workloadIdentityPools/dv-daulet-tokhtarov-8576-final.svc.id.goog/subject/ns/dv-daulet-tokhtarov-8576-eso/sa/external-secrets]
-google_container_node_pool.main: Refreshing state... [id=projects/dv-daulet-tokhtarov-8576-final/locations/us-central1-a/clusters/dv-daulet-tokhtarov-8576-gke/nodePools/dv-daulet-tokhtarov-8576-pool]
-
-Planning failed. Terraform encountered an error while generating this plan.
-
+Terraform has compared your real infrastructure against your configuration
+and found no differences, so no changes are needed.
 
 $ terraform -chdir=infra output
 backup_bucket = "dv-daulet-tokhtarov-8576-backups"
