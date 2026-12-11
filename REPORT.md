@@ -9,24 +9,7 @@
 | Live demo | https://136-81-55-58.sslip.io, shown live at the defence |
 | Evidence | command output in [docs/evidence/](docs/evidence/), screenshots in [docs/evidence/screenshots/](docs/evidence/screenshots/) |
 
-I built a small platform for a language courses app: GKE, PostgreSQL in the cluster, secrets from Secret Manager, Prometheus, Grafana and Loki, and GitHub Actions that deploy to staging on every merge and to prod after my approval. Most of the output in this report comes from `ops/evidence.sh`, which runs the checks against the live platform and saves each one as `docs/evidence/<name>.txt`. The code blocks below are short cuts from those files.
-
-Where to look for each part of the brief:
-
-| Area | Section | Evidence files |
-|---|---|---|
-| Linux scripts, ops VM | 2 | `linux.txt` |
-| Git flow, releases | 3 | screenshots 03a to 03e |
-| Network, HTTPS, no keys | 4 | `network.txt`, `https.txt`, `identity.txt` |
-| Image and registry | 5 | `image.txt` |
-| Kubernetes, HPA, node drain, rollout | 6 | `cluster.txt`, `hpa.txt`, `drain.txt`, `rollout.txt` |
-| Database, backups, restore | 7 | `database.txt`, `backup.txt`, `restore.txt` |
-| Secrets and rotation | 8 | `secrets.txt` |
-| CI security gates | 9 | screenshots 09a, 09b |
-| Monitoring and alerts | 10 | `monitoring.txt`, `alert.txt` |
-| Logs | 11 | `logs.txt` |
-| CI/CD, approval, rollback | 12 | `cd_release_rollback.txt`, screenshots 12a to 12c |
-| Terraform, teardown, rebuild | 13 | `terraform_plan.txt`, `teardown.txt` |
+I built a small platform for a language courses app on GCP: GKE, PostgreSQL in the cluster, secrets from Secret Manager, Prometheus, Grafana and Loki, and GitHub Actions that deploy to staging on every merge and to prod after my approval. The code blocks below are cut from the output of `ops/evidence.sh`, which ran the checks against the live platform and saved each one to `docs/evidence/<name>.txt`.
 
 ## 0. My variant
 
@@ -48,10 +31,6 @@ Where to look for each part of the brief:
 | backup_retention_days | 14 | lifecycle rule on the backup bucket in `infra/registry-storage-secrets.tf` |
 
 ## 1. Architecture
-
-![Architecture](docs/evidence/architecture.png)
-
-The diagram is drawn from the Mermaid chart in [README.md](README.md#architecture).
 
 Traffic comes in one way: the GKE Ingress, an external HTTP(S) load balancer on the reserved IP `136.81.55.58` with a Google-managed certificate for `136-81-55-58.sslip.io`. Behind it, the app, PostgreSQL and the monitoring stack run on three GKE nodes in the private subnet `10.197.16.0/20`. The nodes have no public IPs; they reach the internet through Cloud NAT. The one VM with a public IP is the small ops VM in `10.197.0.0/24`, and its firewall only lets in SSH from Google IAP.
 
@@ -79,8 +58,6 @@ $ ops/healthcheck.sh http://136.81.55.58
 healthy: http://136.81.55.58
 ```
 
-In the first evidence run the unreachable case printed `000000`, because curl already writes `000` and the script added its own. PR #32 fixed that.
-
 Terraform builds the ops VM with a startup script ([infra/ops-vm-startup.sh.tftpl](infra/ops-vm-startup.sh.tftpl)) that installs `healthcheck.sh` and a systemd timer running it every 5 minutes. The URL to check comes from Terraform too, so nothing has to be set by hand after a rebuild. I only get into the VM through IAP:
 
 ```text
@@ -92,7 +69,6 @@ healthcheck-from-metadata.sh[3042]: 2026-12-11T06:54:12Z /readyz 200 {"ready":tr
 healthcheck-from-metadata.sh[3042]: healthy: https://136-81-55-58.sslip.io
 ```
 
-The database backup is a Kubernetes CronJob rather than a cron entry on the VM, since the database runs in the cluster (section 7).
 
 ## 3. Git workflow
 
@@ -106,7 +82,7 @@ I merged 24 pull requests (#2 to #38) and this report is the 25th. Each came fro
 
 ![Merged pull requests](docs/evidence/screenshots/03c-merged-pull-requests.jpg)
 
-Release notes come from [CHANGELOG.md](CHANGELOG.md). This is `v1.0.2`; `v1.0.3` looks the same with the HTTPS changes:
+Release notes come from [CHANGELOG.md](CHANGELOG.md):
 
 ![Release v1.0.2 with notes from the changelog](docs/evidence/screenshots/03e-release-v1.0.2.jpg)
 
@@ -214,7 +190,7 @@ DIGEST: sha256:ca4d3054...   TAGS: 31dd868435896a68db8038ae32177ef76ab69bad, v0.
 
 ## 6. Orchestration
 
-Three nodes, internal IPs only (this listing is from the first build; the rebuild in section 13 gave new node names):
+Three nodes, internal IPs only (from the first build; the rebuild in section 13 gave new names):
 
 ```text
 NAME                                                  STATUS   VERSION               INTERNAL-IP   EXTERNAL-IP
@@ -286,8 +262,6 @@ $ sort -k2 -n /tmp/rollout-codes.txt | tail -3      # code, seconds, time
 ```
 
 So it is still not perfect: one call in 173 timed out, and one more took 1.2 s. There were no 5xx at all. For comparison, 300 calls with no rollout going on were all 200 and the slowest took 0.43 s. My guess is a slow first request on a freshly started pod, but I ran out of time to prove it. A warm-up request before the pod reports ready would be my next try.
-
-While writing the evidence script I also found that its traffic loop stopped at the first timeout (`set -e` plus curl's exit code). That is why an earlier version of this report quoted "1 of 14 calls". The loop now keeps going and logs the latency of each call.
 
 Rollback through the pipeline (section 12) brought `v1.0.0` back:
 
@@ -484,7 +458,7 @@ request_id from the x-request-id response header: 96694ea2684e4089
 dv-daulet-tokhtarov-8576-app-77cfc7b4c6-926vb {"ts": "2026-12-11T02:46:09.026+00:00", "level": "INFO", "logger": "campus", "msg": "request", "request_id": "96694ea2684e4089", "method": "GET", "path": "/api/items", "status": 200, "duration_ms": 9.4}
 ```
 
-Here is the same kind of search in Grafana for another request. The dip in `pg_up` next to it is the alert drill from section 10, and the table is read as `app_ro`:
+The same search in Grafana, next to the database panels (the dip in `pg_up` is the alert drill from section 10):
 
 ![Loki logs by request_id and the database panels](docs/evidence/screenshots/11a-loki-request-id-and-db-panels.jpg)
 
@@ -592,6 +566,5 @@ Most of the fixes came from running the real thing. Very few were in the first d
 | CI could not create the new GKE objects | `v1.0.3` prod deploy: Forbidden on `managedcertificates` and `backendconfigs` | CI role extended (#38) |
 | Empty registry after a rebuild | a manual deploy of an old tag would find no image | manual deploys rebuild a missing image from the tag (#35) |
 | Teardown hung | namespaces stuck in Terminating after ESO went first | ESO namespace is deleted last (`ops/teardown.sh`) |
-| Evidence loop stopped early | the rollout test logged 14 calls and quit at the first timeout | loop ignores curl's exit code and logs latency |
 
 If I had another week, I would put the app on a real domain with an HTTP to HTTPS redirect, warm up new pods before they take traffic, shrink the image (487 MB is too much for this app), add WAL archiving for point in time recovery, and give staging and prod separate Secret Manager entries so a staging rotation can never touch prod.
