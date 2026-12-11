@@ -57,7 +57,17 @@ spec:
           containers:
             - name: backup
               image: gcr.io/google.com/cloudsdktool/google-cloud-cli:stable
-              command: ["bash", "/ops/backup.sh", "dv-daulet-tokhtarov-8576-prod", "dv-daulet-tokhtarov-8576-backups"]
+              # the gcloud image has no kubectl: fetch a pinned one and check its sha256
+              command:
+                - bash
+                - -c
+                - |
+                  set -euo pipefail
+                  base=https://dl.k8s.io/release/v1.34.0/bin/linux/amd64
+                  curl -fsSL -o /tmp/kubectl "$base/kubectl"
+                  echo "$(curl -fsSL "$base/kubectl.sha256")  /tmp/kubectl" | sha256sum -c -
+                  chmod +x /tmp/kubectl
+                  PATH="/tmp:$PATH" bash /ops/backup.sh dv-daulet-tokhtarov-8576-prod dv-daulet-tokhtarov-8576-backups
               env:
                 - name: CLOUDSDK_CONFIG
                   value: /tmp/gcloud
