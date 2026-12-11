@@ -2,6 +2,14 @@
 
 All notable changes to this project. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [SemVer](https://semver.org/).
 
+## [1.0.1]
+
+### Fixed
+- Nightly backup job failed with `kubectl: command not found` and left an empty object in the bucket. The job now downloads a checksummed kubectl and uploads only a complete dump (#29).
+
+### Changed
+- Grafana gives anonymous users the Viewer role, so the dashboards open over `kubectl port-forward` without a shared admin password (#30).
+
 ## [1.0.0]
 
 ### Added
