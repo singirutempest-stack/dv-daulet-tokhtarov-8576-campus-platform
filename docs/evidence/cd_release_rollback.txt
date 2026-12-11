@@ -1,0 +1,15 @@
+# cd release and rollback (2026-12-11T03:24:37Z)
+$ gh run list -w cd -L 6
+completed	success	cd	cd	main	workflow_dispatch	48704813327	3m35s	2026-12-11T03:18:40Z
+completed	success	Merge pull request #33 from singirutempest-stack/fix/rotate-all-envs	cd	main	push	48704659975	3m43s	2026-12-11T03:17:26Z
+completed	success	Merge pull request #32 from singirutempest-stack/fix/healthcheck-code	cd	main	push	48704650011	1m55s	2026-12-11T03:17:21Z
+completed	success	Merge pull request #31 from singirutempest-stack/release/1.0.1	cd	v1.0.1	push	48703252052	1m36s	2026-12-11T03:16:13Z
+completed	failure	Merge pull request #31 from singirutempest-stack/release/1.0.1	cd	main	push	48703102863	7m51s	2026-12-11T03:05:07Z
+completed	failure	Merge pull request #30 from singirutempest-stack/feat/grafana-anonymo…	cd	main	push	48702419509	6m38s	2026-12-11T02:59:42Z
+
+$ curl /info after rollback run 48704813327
+{"app":"language-courses","owner":"Tokhtarov Daulet","version":"v1.0.0","git_sha":"58baf35f6890b287035c3122ae48acdae5b3dbd8","hostname":"dv-daulet-tokhtarov-8576-app-669d98f8fb-x792t","db_engine":"postgresql","storage_backend":"gcs","analytics":false}
+
+$ sort ~/deploy-codes.txt | uniq -c   # curl every 0.3 s during the rotation restart and the v1.0.1 deploy
+      1 000
+   1482 200
