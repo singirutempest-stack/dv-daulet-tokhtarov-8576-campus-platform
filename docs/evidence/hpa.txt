@@ -1,0 +1,86 @@
+# hpa  (2026-12-11T02:46:36Z)
+
+$ kubectl -n dv-daulet-tokhtarov-8576-prod get hpa
+NAME                           REFERENCE                                 TARGETS        MINPODS   MAXPODS   REPLICAS   AGE
+dv-daulet-tokhtarov-8576-app   Deployment/dv-daulet-tokhtarov-8576-app   cpu: 17%/70%   2         6         2          44m
+
+$ kubectl -n dv-daulet-tokhtarov-8576-prod get hpa
+NAME                           REFERENCE                                 TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+dv-daulet-tokhtarov-8576-app   Deployment/dv-daulet-tokhtarov-8576-app   cpu: 467%/70%   2         6         2          45m
+
+$ kubectl -n dv-daulet-tokhtarov-8576-prod get hpa
+NAME                           REFERENCE                                 TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+dv-daulet-tokhtarov-8576-app   Deployment/dv-daulet-tokhtarov-8576-app   cpu: 918%/70%   2         6         6          45m
+
+$ kubectl -n dv-daulet-tokhtarov-8576-prod get hpa
+NAME                           REFERENCE                                 TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+dv-daulet-tokhtarov-8576-app   Deployment/dv-daulet-tokhtarov-8576-app   cpu: 393%/70%   2         6         6          46m
+
+$ kubectl -n dv-daulet-tokhtarov-8576-prod get hpa
+NAME                           REFERENCE                                 TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+dv-daulet-tokhtarov-8576-app   Deployment/dv-daulet-tokhtarov-8576-app   cpu: 326%/70%   2         6         6          46m
+
+$ kubectl -n dv-daulet-tokhtarov-8576-prod get hpa
+NAME                           REFERENCE                                 TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+dv-daulet-tokhtarov-8576-app   Deployment/dv-daulet-tokhtarov-8576-app   cpu: 329%/70%   2         6         6          46m
+
+$ kubectl -n dv-daulet-tokhtarov-8576-prod get hpa
+NAME                           REFERENCE                                 TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+dv-daulet-tokhtarov-8576-app   Deployment/dv-daulet-tokhtarov-8576-app   cpu: 329%/70%   2         6         6          47m
+
+$ kubectl -n dv-daulet-tokhtarov-8576-prod get pods -l app.kubernetes.io/name=app -o wide
+NAME                                            READY   STATUS    RESTARTS   AGE     IP             NODE                                                  NOMINATED NODE   READINESS GATES
+dv-daulet-tokhtarov-8576-app-77cfc7b4c6-926vb   1/1     Running   0          3m49s   10.197.64.24   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-8qvk   <none>           1/1
+dv-daulet-tokhtarov-8576-app-77cfc7b4c6-gl7dc   1/1     Running   0          2m17s   10.197.66.20   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-n10l   <none>           1/1
+dv-daulet-tokhtarov-8576-app-77cfc7b4c6-hbw2l   1/1     Running   0          2m5s    10.197.64.26   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-8qvk   <none>           1/1
+dv-daulet-tokhtarov-8576-app-77cfc7b4c6-l5kfg   1/1     Running   0          3m35s   10.197.66.18   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-n10l   <none>           1/1
+dv-daulet-tokhtarov-8576-app-77cfc7b4c6-l7j24   1/1     Running   0          2m17s   10.197.64.25   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-8qvk   <none>           1/1
+dv-daulet-tokhtarov-8576-app-77cfc7b4c6-n4q7g   1/1     Running   0          2m5s    10.197.66.21   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-n10l   <none>           1/1
+
+$ kubectl -n dv-daulet-tokhtarov-8576-prod logs hey | sed -n '/Summary/,/Status code/p;/Status code distribution/,$p'
+Summary:
+  Total:	150.3185 secs
+  Slowest:	1.5514 secs
+  Fastest:	0.0201 secs
+  Average:	0.3856 secs
+  Requests/sec:	155.4033
+  
+  Total data:	12030400 bytes
+  Size/request:	515 bytes
+
+Response time histogram:
+  0.020 [1]	|
+  0.173 [109]	|
+  0.326 [6914]	|■■■■■■■■■■■■■■■■■■■■■■
+  0.479 [12619]	|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■
+  0.633 [3172]	|■■■■■■■■■■
+  0.786 [418]	|■
+  0.939 [67]	|
+  1.092 [26]	|
+  1.245 [6]	|
+  1.398 [13]	|
+  1.551 [15]	|
+
+
+Latency distribution:
+  10% in 0.2678 secs
+  25% in 0.3129 secs
+  50% in 0.3742 secs
+  75% in 0.4412 secs
+  90% in 0.5096 secs
+  95% in 0.5659 secs
+  99% in 0.7148 secs
+
+Details (average, fastest, slowest):
+  DNS+dialup:	0.0000 secs, 0.0201 secs, 1.5514 secs
+  DNS-lookup:	0.0000 secs, 0.0000 secs, 0.0189 secs
+  req write:	0.0002 secs, 0.0000 secs, 0.3620 secs
+  resp wait:	0.3642 secs, 0.0201 secs, 1.5505 secs
+  resp read:	0.0208 secs, 0.0000 secs, 0.5045 secs
+
+Status code distribution:
+Status code distribution:
+  [200]	23360 responses
+
+
+

@@ -1,0 +1,42 @@
+# linux  (2026-12-11T03:04:26Z)
+
+$ ops/backup.sh
+usage: ops/backup.sh <namespace> <bucket>   e.g. ops/backup.sh dv-daulet-tokhtarov-8576-prod dv-daulet-tokhtarov-8576-backups
+(exit code 2)
+
+$ ops/restore.sh
+usage: ops/restore.sh <namespace> <bucket> [gs://bucket/postgres/<file>.dump]
+(exit code 2)
+
+$ ops/healthcheck.sh
+usage: ops/healthcheck.sh <base-url>   e.g. ops/healthcheck.sh http://34.0.0.1
+(exit code 2)
+
+$ ops/healthcheck.sh http://127.0.0.1:9
+2026-12-11T03:04:26Z /healthz 000000 
+UNHEALTHY: http://127.0.0.1:9/healthz returned 000000
+(exit code 1)
+
+$ ops/healthcheck.sh http://136.81.55.58
+2026-12-11T03:04:26Z /healthz 200 {"status":"ok"}
+2026-12-11T03:04:27Z /readyz 200 {"ready":true,"checks":{"db":true,"storage":true}}
+healthy: http://136.81.55.58
+
+$ gcloud compute ssh dv-daulet-tokhtarov-8576-ops --zone us-central1-a --tunnel-through-iap --quiet --command 'systemctl list-timers healthcheck.timer --no-pager; journalctl -u healthcheck -n 5 --no-pager'
+Uploading public SSH key to OS Login.
+Using private SSH key [/home/singirutempest/.ssh/google_compute_engine] to log in.
+WARNING: 
+
+To increase the performance of the tunnel, consider installing NumPy. For instructions,
+please see https://cloud.google.com/iap/docs/using-tcp-forwarding#increasing_the_tcp_upload_bandwidth
+
+Warning: Permanently added 'compute.3168626208870404268' (ED25519) to the list of known hosts.
+NEXT                        LEFT          LAST                        PASSED      UNIT              ACTIVATES
+Fri 2026-12-11 03:07:27 UTC 2min 53s left Fri 2026-12-11 03:02:27 UTC 2min 6s ago healthcheck.timer healthcheck.service
+
+1 timers listed.
+Pass --all to see loaded but inactive timers, too.
+Hint: You are currently not seeing messages from other users and the system.
+      Users in groups 'adm', 'systemd-journal' can see all messages.
+      Pass -q to turn off this notice.
+-- No entries --

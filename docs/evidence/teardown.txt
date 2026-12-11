@@ -1,0 +1,21 @@
+teardown started 2026-12-11T03:39:48Z
+{"app":"language-courses","owner":"Tokhtarov Daulet","version":"v1.0.2","git_sha":"153f7db83261cc170d3766c408a610068cbe4c3c","hostname":"dv-daulet-tokhtarov-8576-app-5b64c5bc84-brxng","db_engine":"postgresql","storage_backend":"gcs","analytics":false}
+namespace "dv-daulet-tokhtarov-8576-prod" deleted
+namespace "dv-daulet-tokhtarov-8576-staging" deleted
+namespace "dv-daulet-tokhtarov-8576-mon" deleted
+namespace "dv-daulet-tokhtarov-8576-eso" deleted
+error: timed out waiting for the condition on namespaces/dv-daulet-tokhtarov-8576-prod
+teardown started 2026-12-11T03:50:33Z
+Error from server (NotFound): ingresses.networking.k8s.io "dv-daulet-tokhtarov-8576-app" not found
+
+namespace "dv-daulet-tokhtarov-8576-prod" deleted
+namespace "dv-daulet-tokhtarov-8576-staging" deleted
+namespace "dv-daulet-tokhtarov-8576-mon" deleted
+message.
+
+Destroy complete! Resources: 4 destroyed.
+--- left over (each list must be empty)
+Listed 0 items.
+Listed 0 items.
+Listed 0 items.
+teardown finished 2026-12-11T03:59:47Z

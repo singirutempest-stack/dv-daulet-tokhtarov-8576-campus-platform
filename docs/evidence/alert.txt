@@ -1,0 +1,16 @@
+# alert  (2026-12-11T02:52:55Z)
+
+$ kubectl -n dv-daulet-tokhtarov-8576-prod scale statefulset dv-daulet-tokhtarov-8576-postgres --replicas=0
+statefulset.apps/dv-daulet-tokhtarov-8576-postgres scaled
+
+$ curl -s localhost:19093/api/v2/alerts | python3 -c 'import json,sys; [print(a["status"]["state"], a["labels"]["alertname"], a["labels"].get("namespace",""), a["startsAt"]) for a in json.load(sys.stdin) if a["labels"]["alertname"].startswith("LanguageCourses")]'
+active LanguageCoursesPodRestarting dv-daulet-tokhtarov-8576-staging 2026-12-11T02:52:18.301Z
+active LanguageCoursesDatabaseDown dv-daulet-tokhtarov-8576-prod 2026-12-11T02:55:18.301Z
+active LanguageCoursesHighErrorRate dv-daulet-tokhtarov-8576-prod 2026-12-11T02:55:48.301Z
+
+$ kubectl -n dv-daulet-tokhtarov-8576-prod scale statefulset dv-daulet-tokhtarov-8576-postgres --replicas=1
+statefulset.apps/dv-daulet-tokhtarov-8576-postgres scaled
+
+$ kubectl -n dv-daulet-tokhtarov-8576-prod rollout status statefulset dv-daulet-tokhtarov-8576-postgres --timeout=300s
+Waiting for 1 pods to be ready...
+partitioned roll out complete: 1 new pods have been updated...

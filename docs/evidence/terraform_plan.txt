@@ -1,0 +1,33 @@
+# terraform_plan  (2026-12-11T03:04:34Z)
+
+$ terraform -chdir=infra plan -input=false -no-color | tail -5
+
+No changes. Your infrastructure matches the configuration.
+
+Terraform has compared your real infrastructure against your configuration
+and found no differences, so no changes are needed.
+
+$ terraform -chdir=infra output
+backup_bucket = "dv-daulet-tokhtarov-8576-backups"
+ci_service_account = "dv-daulet-tokhtarov-8576-ci@dv-daulet-tokhtarov-8576-final.iam.gserviceaccount.com"
+cluster_name = "dv-daulet-tokhtarov-8576-gke"
+files_bucket = "dv-daulet-tokhtarov-8576-files"
+ops_vm = "dv-daulet-tokhtarov-8576-ops"
+registry = "us-central1-docker.pkg.dev/dv-daulet-tokhtarov-8576-final/dv-daulet-tokhtarov-8576"
+secret_ids = [
+  "dv-daulet-tokhtarov-8576-db-admin-password",
+  "dv-daulet-tokhtarov-8576-db-app-ro-password",
+  "dv-daulet-tokhtarov-8576-db-app-rw-password",
+  "dv-daulet-tokhtarov-8576-db-postgres-password",
+  "dv-daulet-tokhtarov-8576-grafana-admin-password",
+  "dv-daulet-tokhtarov-8576-secret-key",
+]
+subnets = {
+  "master" = "10.197.48.0/28"
+  "pods" = "10.197.64.0/18"
+  "private" = "10.197.16.0/20"
+  "public" = "10.197.0.0/24"
+  "svc" = "10.197.32.0/20"
+}
+wif_provider = "projects/376808125599/locations/global/workloadIdentityPools/dv-daulet-tokhtarov-8576-gh/providers/dv-daulet-tokhtarov-8576-ghp"
+zone = "us-central1-a"

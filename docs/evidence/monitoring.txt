@@ -1,0 +1,36 @@
+# monitoring  (2026-12-11T02:46:01Z)
+
+$ curl -s localhost:19090/api/v1/targets | python3 -c 'import json,sys; [print(t["health"], t["labels"].get("job"), t["scrapeUrl"]) for t in json.load(sys.stdin)["data"]["activeTargets"]]' | sort | uniq
+up apiserver https://10.197.48.2:443/metrics
+up coredns http://10.197.65.23:9153/metrics
+up coredns http://10.197.65.3:9153/metrics
+up dv-daulet-tokhtarov-8576-alertmanager http://10.197.65.12:8080/metrics
+up dv-daulet-tokhtarov-8576-alertmanager http://10.197.65.12:9093/metrics
+up dv-daulet-tokhtarov-8576-app http://10.197.64.23:8000/metrics
+up dv-daulet-tokhtarov-8576-app http://10.197.64.24:8000/metrics
+up dv-daulet-tokhtarov-8576-app http://10.197.66.18:8000/metrics
+up dv-daulet-tokhtarov-8576-grafana http://10.197.65.11:3000/metrics
+up dv-daulet-tokhtarov-8576-operator https://10.197.65.9:10250/metrics
+up dv-daulet-tokhtarov-8576-postgres http://10.197.66.13:9187/metrics
+up dv-daulet-tokhtarov-8576-postgres http://10.197.66.15:9187/metrics
+up dv-daulet-tokhtarov-8576-prometheus http://10.197.66.8:8080/metrics
+up dv-daulet-tokhtarov-8576-prometheus http://10.197.66.8:9090/metrics
+up kubelet https://10.197.16.4:10250/metrics
+up kubelet https://10.197.16.4:10250/metrics/cadvisor
+up kubelet https://10.197.16.4:10250/metrics/probes
+up kubelet https://10.197.16.5:10250/metrics
+up kubelet https://10.197.16.5:10250/metrics/cadvisor
+up kubelet https://10.197.16.5:10250/metrics/probes
+up kubelet https://10.197.16.8:10250/metrics
+up kubelet https://10.197.16.8:10250/metrics/cadvisor
+up kubelet https://10.197.16.8:10250/metrics/probes
+up kube-state-metrics http://10.197.65.10:8080/metrics
+up node-exporter http://10.197.16.4:9100/metrics
+up node-exporter http://10.197.16.5:9100/metrics
+up node-exporter http://10.197.16.8:9100/metrics
+
+$ curl -s localhost:19090/api/v1/rules | python3 -c 'import json,sys; [print(r["name"], "|", r["query"][:160]) for g in json.load(sys.stdin)["data"]["groups"] if g["name"]=="language-courses" for r in g["rules"]]'
+LanguageCoursesHighErrorRate | 100 * sum by (namespace) (rate(http_requests_total{namespace=~"dv-daulet-tokhtarov-8576-.*",route!="/metrics",status=~"5.."}[5m])) / sum by (namespace) (rate(ht
+LanguageCoursesHighLatencyP95 | 1000 * histogram_quantile(0.95, sum by (namespace, le) (rate(http_request_duration_seconds_bucket{namespace=~"dv-daulet-tokhtarov-8576-.*",route!="/metrics"}[5m
+LanguageCoursesDatabaseDown | pg_up{namespace="dv-daulet-tokhtarov-8576-prod"} == 0 or absent(pg_up{namespace="dv-daulet-tokhtarov-8576-prod"})
+LanguageCoursesPodRestarting | increase(kube_pod_container_status_restarts_total{namespace=~"dv-daulet-tokhtarov-8576-.*"}[15m]) > 2

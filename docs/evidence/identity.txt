@@ -1,0 +1,13 @@
+# identity  (2026-12-11T02:33:58Z)
+
+$ gcloud compute instances describe gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-8qvk --zone us-central1-a --format='value(serviceAccounts[].email)'
+dv-daulet-tokhtarov-8576-nodes@dv-daulet-tokhtarov-8576-final.iam.gserviceaccount.com
+
+$ gcloud iam service-accounts keys list --iam-account dv-daulet-tokhtarov-8576-nodes@dv-daulet-tokhtarov-8576-final.iam.gserviceaccount.com --managed-by=user
+Listed 0 items.
+
+$ gcloud iam service-accounts keys list --iam-account dv-daulet-tokhtarov-8576-ci@dv-daulet-tokhtarov-8576-final.iam.gserviceaccount.com --managed-by=user
+Listed 0 items.
+
+$ kubectl -n dv-daulet-tokhtarov-8576-prod exec deployment/dv-daulet-tokhtarov-8576-app -- python -c "import urllib.request as u; print(u.urlopen(u.Request('http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/email', headers={'Metadata-Flavor':'Google'})).read().decode())"
+dv-daulet-tokhtarov-8576-final.svc.id.goog

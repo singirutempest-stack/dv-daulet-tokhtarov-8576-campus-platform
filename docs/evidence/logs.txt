@@ -1,0 +1,12 @@
+# logs  (2026-12-11T02:46:08Z)
+request_id from the x-request-id response header: 96694ea2684e4089
+
+$ curl -s -G localhost:13100/loki/api/v1/query_range --data-urlencode 'query={namespace="dv-daulet-tokhtarov-8576-prod", app="app"} | json | request_id="96694ea2684e4089"' --data-urlencode 'limit=20' | python3 -c 'import json,sys; [print(s["stream"].get("pod"), v[1]) for s in json.load(sys.stdin)["data"]["result"] for v in s["values"]]'
+dv-daulet-tokhtarov-8576-app-77cfc7b4c6-926vb {"ts": "2026-12-11T02:46:09.026+00:00", "level": "INFO", "logger": "campus", "msg": "request", "request_id": "96694ea2684e4089", "method": "GET", "path": "/api/items", "status": 200, "duration_ms": 9.4}
+
+
+$ curl -s localhost:13100/config | grep -E 'retention_period|retention_enabled'
+  retention_enabled: true
+  retention_period: 1w
+  retention_period: 0s
+- retention_period

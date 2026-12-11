@@ -1,0 +1,68 @@
+# drain  (2026-12-11T02:49:27Z)
+
+$ kubectl -n dv-daulet-tokhtarov-8576-prod get pods -o wide
+NAME                                             READY   STATUS    RESTARTS   AGE     IP             NODE                                                  NOMINATED NODE   READINESS GATES
+backup-evidence-77jzj                            0/1     Error     0          14m     10.197.64.20   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-8qvk   <none>           <none>
+backup-evidence-kp4bq                            0/1     Error     0          13m     10.197.64.22   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-8qvk   <none>           <none>
+backup-evidence-mskjr                            0/1     Error     0          14m     10.197.64.21   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-8qvk   <none>           <none>
+dv-daulet-tokhtarov-8576-app-77cfc7b4c6-926vb    1/1     Running   0          4m      10.197.64.24   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-8qvk   <none>           1/1
+dv-daulet-tokhtarov-8576-app-77cfc7b4c6-gl7dc    1/1     Running   0          2m28s   10.197.66.20   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-n10l   <none>           1/1
+dv-daulet-tokhtarov-8576-app-77cfc7b4c6-hbw2l    1/1     Running   0          2m16s   10.197.64.26   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-8qvk   <none>           1/1
+dv-daulet-tokhtarov-8576-app-77cfc7b4c6-l5kfg    1/1     Running   0          3m46s   10.197.66.18   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-n10l   <none>           1/1
+dv-daulet-tokhtarov-8576-app-77cfc7b4c6-l7j24    1/1     Running   0          2m28s   10.197.64.25   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-8qvk   <none>           1/1
+dv-daulet-tokhtarov-8576-app-77cfc7b4c6-n4q7g    1/1     Running   0          2m16s   10.197.66.21   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-n10l   <none>           1/1
+dv-daulet-tokhtarov-8576-backup-29949267-5ln6x   0/1     Error     0          21m     10.197.64.17   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-8qvk   <none>           <none>
+dv-daulet-tokhtarov-8576-backup-29949267-5vh46   0/1     Error     0          22m     10.197.64.15   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-8qvk   <none>           <none>
+dv-daulet-tokhtarov-8576-backup-29949267-kmsbw   0/1     Error     0          21m     10.197.64.16   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-8qvk   <none>           <none>
+dv-daulet-tokhtarov-8576-postgres-0              2/2     Running   0          16m     10.197.66.15   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-n10l   <none>           <none>
+
+$ kubectl cordon gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-8qvk
+node/gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-8qvk cordoned
+
+$ kubectl drain gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-8qvk --ignore-daemonsets --delete-emptydir-data --timeout=180s
+node/gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-8qvk already cordoned
+Warning: ignoring DaemonSet-managed Pods: dv-daulet-tokhtarov-8576-mon/dv-daulet-tokhtarov-8576-node-exporter-8hsq7, kube-system/anetd-t6mwx, kube-system/filestore-node-jgxfx, kube-system/fluentbit-gke-7wpk8, kube-system/gke-metadata-server-82r44, kube-system/gke-metrics-agent-29g2d, kube-system/netd-vc962, kube-system/node-local-dns-7lt6n, kube-system/pdcsi-node-bws28
+evicting pod kube-system/konnectivity-agent-66d9db5449-c4jsm
+evicting pod dv-daulet-tokhtarov-8576-prod/backup-evidence-77jzj
+evicting pod dv-daulet-tokhtarov-8576-mon/dv-daulet-tokhtarov-8576-loki-0
+evicting pod dv-daulet-tokhtarov-8576-prod/dv-daulet-tokhtarov-8576-app-77cfc7b4c6-hbw2l
+evicting pod dv-daulet-tokhtarov-8576-prod/dv-daulet-tokhtarov-8576-app-77cfc7b4c6-l7j24
+evicting pod dv-daulet-tokhtarov-8576-prod/dv-daulet-tokhtarov-8576-backup-29949267-5ln6x
+evicting pod dv-daulet-tokhtarov-8576-prod/dv-daulet-tokhtarov-8576-backup-29949267-5vh46
+evicting pod dv-daulet-tokhtarov-8576-prod/dv-daulet-tokhtarov-8576-backup-29949267-kmsbw
+evicting pod dv-daulet-tokhtarov-8576-staging/dv-daulet-tokhtarov-8576-app-568c8f448f-clnl2
+evicting pod dv-daulet-tokhtarov-8576-prod/backup-evidence-mskjr
+evicting pod dv-daulet-tokhtarov-8576-prod/backup-evidence-kp4bq
+evicting pod dv-daulet-tokhtarov-8576-prod/dv-daulet-tokhtarov-8576-app-77cfc7b4c6-926vb
+evicting pod dv-daulet-tokhtarov-8576-mon/dv-daulet-tokhtarov-8576-alloy-66d7c6fc9b-2dxgs
+pod/backup-evidence-77jzj evicted
+pod/backup-evidence-mskjr evicted
+pod/backup-evidence-kp4bq evicted
+pod/dv-daulet-tokhtarov-8576-backup-29949267-5ln6x evicted
+pod/dv-daulet-tokhtarov-8576-backup-29949267-5vh46 evicted
+pod/dv-daulet-tokhtarov-8576-backup-29949267-kmsbw evicted
+pod/dv-daulet-tokhtarov-8576-loki-0 evicted
+I1211 02:49:47.191084    9194 request.go:752] "Waited before sending request" delay="1.016985192s" reason="client-side throttling, not priority and fairness" verb="GET" URL="https://gke-4e3b3ad382774319b1cc34053d6c1332ae4b-376808125599.us-central1-a.gke.goog/api/v1/namespaces/dv-daulet-tokhtarov-8576-prod/pods/dv-daulet-tokhtarov-8576-app-77cfc7b4c6-926vb"
+pod/dv-daulet-tokhtarov-8576-app-77cfc7b4c6-l7j24 evicted
+pod/dv-daulet-tokhtarov-8576-app-77cfc7b4c6-hbw2l evicted
+pod/dv-daulet-tokhtarov-8576-app-568c8f448f-clnl2 evicted
+pod/dv-daulet-tokhtarov-8576-app-77cfc7b4c6-926vb evicted
+pod/dv-daulet-tokhtarov-8576-alloy-66d7c6fc9b-2dxgs evicted
+pod/konnectivity-agent-66d9db5449-c4jsm evicted
+node/gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-8qvk drained
+
+$ kubectl -n dv-daulet-tokhtarov-8576-prod get pods -o wide
+NAME                                            READY   STATUS    RESTARTS   AGE     IP             NODE                                                  NOMINATED NODE   READINESS GATES
+dv-daulet-tokhtarov-8576-app-77cfc7b4c6-8brhd   0/1     Pending   0          64s     <none>         <none>                                                <none>           0/1
+dv-daulet-tokhtarov-8576-app-77cfc7b4c6-bzhl2   1/1     Running   0          66s     10.197.66.23   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-n10l   <none>           1/1
+dv-daulet-tokhtarov-8576-app-77cfc7b4c6-gl7dc   1/1     Running   0          3m43s   10.197.66.20   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-n10l   <none>           1/1
+dv-daulet-tokhtarov-8576-app-77cfc7b4c6-l5kfg   1/1     Running   0          5m1s    10.197.66.18   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-n10l   <none>           1/1
+dv-daulet-tokhtarov-8576-app-77cfc7b4c6-n4q7g   1/1     Running   0          3m31s   10.197.66.21   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-n10l   <none>           1/1
+dv-daulet-tokhtarov-8576-app-77cfc7b4c6-nhckj   0/1     Pending   0          65s     <none>         <none>                                                <none>           0/1
+dv-daulet-tokhtarov-8576-postgres-0             2/2     Running   0          18m     10.197.66.15   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-n10l   <none>           <none>
+
+$ sort /tmp/drain-codes.txt | uniq -c
+     60 200
+
+$ kubectl uncordon gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-8qvk
+node/gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-8qvk uncordoned

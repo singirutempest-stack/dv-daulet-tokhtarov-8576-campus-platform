@@ -41,9 +41,10 @@ network() {
   run "gcloud compute firewall-rules list --filter='network~$PFX-vpc' --format='table(name,direction,priority,sourceRanges.list(),allowed[].map().firewall_rule().list(),denied[].map().firewall_rule().list(),targetTags.list())'"
   run "gcloud compute instances list --format='table(name,zone.basename(),networkInterfaces[0].networkIP,networkInterfaces[0].accessConfigs[0].natIP)'"
   run kubectl -n "$NS" get svc "$PFX-postgres"
-  run timeout 8 nc -vz -w 5 "$IP" 5432
+  # Cloud Shell has no nc; bash /dev/tcp does the same TCP connect
+  run "timeout 6 bash -c '</dev/tcp/$IP/5432' && echo open || echo 'closed or filtered'"
   local node_ip; node_ip=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
-  run timeout 8 nc -vz -w 5 "$node_ip" 5432
+  run "timeout 6 bash -c '</dev/tcp/$node_ip/5432' && echo open || echo 'closed or filtered'"
   run kubectl -n "$PFX-staging" run np-probe --rm -i --restart=Never --image=busybox:1.37 -- nc -vz -w 3 "$PFX-postgres.$NS" 5432
 }
 
@@ -182,12 +183,21 @@ logs() {
   kill "$pf"
 }
 
+linux() {
+  run ops/backup.sh
+  run ops/restore.sh
+  run ops/healthcheck.sh
+  run ops/healthcheck.sh http://127.0.0.1:9
+  run ops/healthcheck.sh "$URL"
+  run "gcloud compute ssh $PFX-ops --zone us-central1-a --tunnel-through-iap --quiet --command 'systemctl list-timers healthcheck.timer --no-pager; sudo journalctl -u healthcheck -n 6 --no-pager -o short-iso'"
+}
+
 terraform_plan() {
   run "terraform -chdir=infra plan -input=false -no-color | tail -5"
   run terraform -chdir=infra output
 }
 
-ALL="cluster network identity image database backup restore secrets monitoring logs hpa drain rollout alert terraform_plan"
+ALL="cluster network identity image database backup restore secrets monitoring logs hpa drain rollout alert linux terraform_plan"
 # shellcheck disable=SC2086 # split the default list into words on purpose
 [ $# -gt 0 ] || set -- $ALL
 for s in "$@"; do

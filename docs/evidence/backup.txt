@@ -1,0 +1,39 @@
+# backup  (2026-12-11T03:33:15Z)
+
+$ kubectl -n dv-daulet-tokhtarov-8576-prod get cronjob dv-daulet-tokhtarov-8576-backup -o jsonpath='{.spec.schedule} {.spec.timeZone}{"\n"}'
+27 2 * * * Etc/UTC
+
+$ kubectl -n dv-daulet-tokhtarov-8576-prod create job --from=cronjob/dv-daulet-tokhtarov-8576-backup backup-evidence
+job.batch/backup-evidence created
+
+$ kubectl -n dv-daulet-tokhtarov-8576-prod wait --for=condition=complete job/backup-evidence --timeout=600s
+job.batch/backup-evidence condition met
+
+$ kubectl -n dv-daulet-tokhtarov-8576-prod logs job/backup-evidence
+/tmp/kubectl: OK
+Copying file:///tmp/tmp.OpkJFN to gs://dv-daulet-tokhtarov-8576-backups/postgres/campus-20261211T033323Z.dump
+  
+.
+backup ok: gs://dv-daulet-tokhtarov-8576-backups/postgres/campus-20261211T033323Z.dump (5081 bytes)
+
+$ gcloud storage ls -l gs://dv-daulet-tokhtarov-8576-backups/postgres/
+      5062  2026-12-11T02:45:05Z  gs://dv-daulet-tokhtarov-8576-backups/postgres/campus-20261211T024500Z.dump
+      5081  2026-12-11T03:22:54Z  gs://dv-daulet-tokhtarov-8576-backups/postgres/campus-20261211T032247Z.dump
+      5081  2026-12-11T03:33:30Z  gs://dv-daulet-tokhtarov-8576-backups/postgres/campus-20261211T033323Z.dump
+TOTAL: 3 objects, 15224 bytes (14.87kiB)
+
+$ gcloud storage buckets describe gs://dv-daulet-tokhtarov-8576-backups --format='json(lifecycle_config)'
+{
+  "lifecycle_config": {
+    "rule": [
+      {
+        "action": {
+          "type": "Delete"
+        },
+        "condition": {
+          "age": 14
+        }
+      }
+    ]
+  }
+}
