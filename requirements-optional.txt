@@ -1,0 +1,5 @@
+# Backends this deployment does not use (variant: PostgreSQL, GCP, no ClickHouse).
+# Build with: docker build --build-arg WITH_OPTIONAL=1 .
+PyMySQL==1.1.1
+clickhouse-connect==0.8.17
+boto3==1.38.0

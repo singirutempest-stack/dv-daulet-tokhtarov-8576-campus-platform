@@ -3,8 +3,10 @@
 FROM python:3.12-slim AS build
 WORKDIR /build
 RUN python -m venv /venv
-COPY requirements.txt .
+COPY requirements.txt requirements-optional.txt ./
+ARG WITH_OPTIONAL=0
 RUN /venv/bin/pip install --no-cache-dir -r requirements.txt \
+ && if [ "$WITH_OPTIONAL" = "1" ]; then /venv/bin/pip install --no-cache-dir -r requirements-optional.txt; fi \
  && /venv/bin/pip uninstall -y pip \
  && find /venv -type d -name __pycache__ -prune -exec rm -rf {} +
 
