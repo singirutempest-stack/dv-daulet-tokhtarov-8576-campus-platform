@@ -44,9 +44,9 @@ variable "node_machine_type" {
 }
 
 variable "node_count" {
-  description = "GKE nodes. The variant (managed-k8s-if-credits) needs at least 2."
+  description = "GKE nodes. The variant (managed-k8s-if-credits) needs at least 2; e2-medium keeps about 940m CPU per node after GKE system pods, so app + PostgreSQL in two namespaces + monitoring need 3."
   type        = number
-  default     = 2
+  default     = 3
 }
 
 variable "backup_retention_days" {
