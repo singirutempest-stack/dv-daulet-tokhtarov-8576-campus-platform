@@ -1,0 +1,85 @@
+# database  (2026-12-11T02:34:16Z)
+
+$ psql_as postgres 'SELECT version()'
+                                                      version                                                       
+--------------------------------------------------------------------------------------------------------------------
+ PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+(1 row)
+
+
+$ psql_as postgres 'SHOW shared_preload_libraries'
+ shared_preload_libraries 
+--------------------------
+ passwordcheck
+(1 row)
+
+
+$ psql_as postgres 'SHOW passwordcheck.min_password_length'
+ passwordcheck.min_password_length 
+-----------------------------------
+ 15B
+(1 row)
+
+
+$ psql_as postgres '\du'
+                             List of roles
+ Role name |                         Attributes                         
+-----------+------------------------------------------------------------
+ admin     | 
+ app_ro    | 10 connections
+ app_rw    | 50 connections
+ metrics   | 
+ postgres  | Superuser, Create role, Create DB, Replication, Bypass RLS
+
+
+$ psql_as postgres '\dp items'
+                              Access privileges
+ Schema | Name  | Type  |  Access privileges   | Column privileges | Policies 
+--------+-------+-------+----------------------+-------------------+----------
+ public | items | table | admin=arwdDxtm/admin+|                   | 
+        |       |       | app_rw=arwd/admin   +|                   | 
+        |       |       | app_ro=r/admin       |                   | 
+(1 row)
+
+
+$ psql_as app_ro "INSERT INTO items(title,description,language,created_at) VALUES ('x','','',now())"
+ERROR:  permission denied for table items
+command terminated with exit code 1
+(exit code 1)
+
+$ psql_as app_rw 'DROP TABLE items'
+ERROR:  must be owner of table items
+command terminated with exit code 1
+(exit code 1)
+
+$ psql_as app_rw 'CREATE TABLE hack(x int)'
+ERROR:  permission denied for schema public
+LINE 1: CREATE TABLE hack(x int)
+                     ^
+command terminated with exit code 1
+(exit code 1)
+
+$ psql_as app_rw 'SELECT count(*) FROM items'
+ count 
+-------
+     0
+(1 row)
+
+
+$ psql_as postgres "ALTER ROLE app_ro PASSWORD 'Spanish2026ab'"
+ERROR:  password is too short
+DETAIL:  password must be at least "passwordcheck.min_password_length" (15) bytes long
+command terminated with exit code 1
+(exit code 1)
+
+$ psql_as postgres "ALTER ROLE app_ro PASSWORD 'onlylettershereplease'"
+ERROR:  password must contain both letters and nonletters
+command terminated with exit code 1
+(exit code 1)
+
+$ curl -s -X POST http://136.81.55.58/api/admin/check-password -H 'content-type: application/json' -d '{"password": "Spanish2026A"}'
+{"ok":false,"min_length":15,"require_symbol":false,"rules":{"min_length":false,"has_upper":true,"has_lower":true,"has_digit":true,"has_symbol":true,"not_common":true}}
+$ curl -s -X POST http://136.81.55.58/api/admin/check-password -H 'content-type: application/json' -d '{"password": "languagecourses2026"}'
+{"ok":false,"min_length":15,"require_symbol":false,"rules":{"min_length":true,"has_upper":false,"has_lower":true,"has_digit":true,"has_symbol":true,"not_common":true}}
+$ curl -s -X POST http://136.81.55.58/api/admin/check-password -H 'content-type: application/json' -d '{"password": "LanguageCourses2026"}'
+{"ok":true,"min_length":15,"require_symbol":false,"rules":{"min_length":true,"has_upper":true,"has_lower":true,"has_digit":true,"has_symbol":true,"not_common":true}}

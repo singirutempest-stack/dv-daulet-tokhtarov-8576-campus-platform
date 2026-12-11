@@ -1,0 +1,99 @@
+# network  (2026-12-11T02:33:41Z)
+
+$ gcloud compute networks subnets list --filter='network~dv-daulet-tokhtarov-8576-vpc' --format='table(name,region,ipCidrRange,secondaryIpRanges[].ipCidrRange)'
+NAME: dv-daulet-tokhtarov-8576-private
+REGION: us-central1
+RANGE: 10.197.16.0/20
+IP_CIDR_RANGE: ['10.197.64.0/18', '10.197.32.0/20']
+
+NAME: dv-daulet-tokhtarov-8576-public
+REGION: us-central1
+RANGE: 10.197.0.0/24
+IP_CIDR_RANGE: 
+
+NAME: gke-dv-daulet-tokhtarov-8576-gke-04c287ab-pe-subnet
+REGION: us-central1
+RANGE: 10.197.48.0/28
+IP_CIDR_RANGE: 
+
+$ gcloud compute firewall-rules list --filter='network~dv-daulet-tokhtarov-8576-vpc' --format='table(name,direction,priority,sourceRanges.list(),allowed[].map().firewall_rule().list(),denied[].map().firewall_rule().list(),targetTags.list())'
+NAME: dv-daulet-tokhtarov-8576-allow-iap-ssh
+DIRECTION: INGRESS
+PRIORITY: 1000
+SOURCE_RANGES: 35.235.240.0/20
+ALLOW: tcp:22
+DENY: 
+TARGET_TAGS: dv-daulet-tokhtarov-8576-ops
+
+NAME: dv-daulet-tokhtarov-8576-deny-all-ingress
+DIRECTION: INGRESS
+PRIORITY: 65000
+SOURCE_RANGES: 0.0.0.0/0
+ALLOW: 
+DENY: all
+TARGET_TAGS: 
+
+NAME: gke-dv-daulet-tokhtarov-8576-gke-4e3b3ad3-all
+DIRECTION: INGRESS
+PRIORITY: 1000
+SOURCE_RANGES: 10.197.64.0/18
+ALLOW: udp,icmp,esp,ah,sctp,tcp
+DENY: 
+TARGET_TAGS: gke-dv-daulet-tokhtarov-8576-gke-4e3b3ad3-node
+
+NAME: gke-dv-daulet-tokhtarov-8576-gke-4e3b3ad3-vms
+DIRECTION: INGRESS
+PRIORITY: 1000
+SOURCE_RANGES: 10.197.16.0/20
+ALLOW: tcp:1-65535,udp:1-65535,icmp
+DENY: 
+TARGET_TAGS: gke-dv-daulet-tokhtarov-8576-gke-4e3b3ad3-node
+
+NAME: k8s-fw-l7--2c5c1e5d2689ce91
+DIRECTION: INGRESS
+PRIORITY: 1000
+SOURCE_RANGES: 130.211.0.0/22,35.191.0.0/16
+ALLOW: tcp:8000
+DENY: 
+TARGET_TAGS: gke-dv-daulet-tokhtarov-8576-gke-4e3b3ad3-node
+
+$ gcloud compute instances list --format='table(name,zone.basename(),networkInterfaces[0].networkIP,networkInterfaces[0].accessConfigs[0].natIP)'
+NAME: dv-daulet-tokhtarov-8576-ops
+ZONE: us-central1-a
+NETWORK_IP: 10.197.0.2
+NAT_IP: 34.71.209.120
+
+NAME: gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-8qvk
+ZONE: us-central1-a
+NETWORK_IP: 10.197.16.5
+NAT_IP: 
+
+NAME: gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-kjsp
+ZONE: us-central1-a
+NETWORK_IP: 10.197.16.4
+NAT_IP: 
+
+NAME: gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-n10l
+ZONE: us-central1-a
+NETWORK_IP: 10.197.16.8
+NAT_IP: 
+
+$ kubectl -n dv-daulet-tokhtarov-8576-prod get svc dv-daulet-tokhtarov-8576-postgres
+NAME                                TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)             AGE
+dv-daulet-tokhtarov-8576-postgres   ClusterIP   10.197.43.213   <none>        5432/TCP,9187/TCP   31m
+
+$ timeout 8 nc -vz -w 5 136.81.55.58 5432
+timeout: failed to run command ‘nc’: No such file or directory
+(exit code 127)
+
+$ timeout 8 nc -vz -w 5 10.197.16.5 5432
+timeout: failed to run command ‘nc’: No such file or directory
+(exit code 127)
+
+$ kubectl -n dv-daulet-tokhtarov-8576-staging run np-probe --rm -i --restart=Never --image=busybox:1.37 -- nc -vz -w 3 dv-daulet-tokhtarov-8576-postgres.dv-daulet-tokhtarov-8576-prod 5432
+All commands and output from this session will be recorded in container logs, including credentials and sensitive information passed through the command prompt.
+If you don't see a command prompt, try pressing enter.
+nc: dv-daulet-tokhtarov-8576-postgres.dv-daulet-tokhtarov-8576-prod (10.197.43.213:5432): Connection timed out
+pod "np-probe" deleted from dv-daulet-tokhtarov-8576-staging namespace
+pod dv-daulet-tokhtarov-8576-staging/np-probe terminated (Error)
+(exit code 1)

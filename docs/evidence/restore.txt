@@ -1,0 +1,23 @@
+# restore  (2026-12-11T02:44:59Z)
+
+$ curl -s http://136.81.55.58/api/items | python3 -c 'import json,sys; print(len(json.load(sys.stdin)), "courses")'
+3 courses
+
+$ ops/backup.sh dv-daulet-tokhtarov-8576-prod dv-daulet-tokhtarov-8576-backups
+Copying file://- to gs://dv-daulet-tokhtarov-8576-backups/postgres/campus-20261211T024500Z.dump
+  
+..
+backup ok: gs://dv-daulet-tokhtarov-8576-backups/postgres/campus-20261211T024500Z.dump (5062 bytes)
+
+$ psql_as app_rw 'DELETE FROM items'
+DELETE 3
+
+$ curl -s http://136.81.55.58/api/items | python3 -c 'import json,sys; print(len(json.load(sys.stdin)), "courses")'
+0 courses
+
+$ ops/restore.sh dv-daulet-tokhtarov-8576-prod dv-daulet-tokhtarov-8576-backups
+restoring gs://dv-daulet-tokhtarov-8576-backups/postgres/campus-20261211T024500Z.dump into dv-daulet-tokhtarov-8576-prod/dv-daulet-tokhtarov-8576-postgres-0 database campus
+restore ok
+
+$ curl -s http://136.81.55.58/api/items | python3 -c 'import json,sys; print(len(json.load(sys.stdin)), "courses")'
+3 courses

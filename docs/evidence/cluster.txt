@@ -1,0 +1,72 @@
+# cluster  (2026-12-11T02:33:31Z)
+
+$ kubectl get nodes -o wide
+NAME                                                  STATUS   ROLES    AGE     VERSION               INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                             KERNEL-VERSION      CONTAINER-RUNTIME
+gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-8qvk   Ready    <none>   3h4m    v1.36.4-gke.2377003   10.197.16.5   <none>        Container-Optimized OS from Google   6.12.110+ (amd64)   containerd://2.2.7
+gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-kjsp   Ready    <none>   3h24m   v1.36.4-gke.2377003   10.197.16.4   <none>        Container-Optimized OS from Google   6.12.110+ (amd64)   containerd://2.2.7
+gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-n10l   Ready    <none>   120m    v1.36.4-gke.2377003   10.197.16.8   <none>        Container-Optimized OS from Google   6.12.110+ (amd64)   containerd://2.2.7
+
+$ kubectl get deploy,sts,svc,ingress,hpa,pdb,pvc,cronjob,networkpolicy,externalsecret -n dv-daulet-tokhtarov-8576-prod
+NAME                                           READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/dv-daulet-tokhtarov-8576-app   2/2     2            2           31m
+
+NAME                                                 READY   AGE
+statefulset.apps/dv-daulet-tokhtarov-8576-postgres   1/1     31m
+
+NAME                                        TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)             AGE
+service/dv-daulet-tokhtarov-8576-app        ClusterIP   10.197.42.151   <none>        80/TCP              31m
+service/dv-daulet-tokhtarov-8576-postgres   ClusterIP   10.197.43.213   <none>        5432/TCP,9187/TCP   31m
+
+NAME                                                     CLASS    HOSTS   ADDRESS        PORTS   AGE
+ingress.networking.k8s.io/dv-daulet-tokhtarov-8576-app   <none>   *       136.81.55.58   80      31m
+
+NAME                                                               REFERENCE                                 TARGETS        MINPODS   MAXPODS   REPLICAS   AGE
+horizontalpodautoscaler.autoscaling/dv-daulet-tokhtarov-8576-app   Deployment/dv-daulet-tokhtarov-8576-app   cpu: 54%/70%   2         6         2          31m
+
+NAME                                                      MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+poddisruptionbudget.policy/dv-daulet-tokhtarov-8576-app   1               N/A               1                     31m
+
+NAME                                                             STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/data-dv-daulet-tokhtarov-8576-postgres-0   Bound    pvc-863ebe87-bb5d-450b-8f5f-cc821a38a025   10Gi       RWO            standard-rwo   <unset>                 31m
+
+NAME                                            SCHEDULE     TIMEZONE   SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+cronjob.batch/dv-daulet-tokhtarov-8576-backup   27 2 * * *   Etc/UTC    False     0        6m37s           31m
+
+NAME                                                                POD-SELECTOR                      AGE
+networkpolicy.networking.k8s.io/dv-daulet-tokhtarov-8576-postgres   app.kubernetes.io/name=postgres   31m
+
+NAME                                                              STORETYPE            STORE                          REFRESH INTERVAL   STATUS         READY   LAST SYNC
+externalsecret.external-secrets.io/dv-daulet-tokhtarov-8576-app   ClusterSecretStore   dv-daulet-tokhtarov-8576-gcp   1m                 SecretSynced   True    42s
+externalsecret.external-secrets.io/dv-daulet-tokhtarov-8576-db    ClusterSecretStore   dv-daulet-tokhtarov-8576-gcp   1m                 SecretSynced   True    42s
+
+$ kubectl get pods -A -o wide --field-selector=metadata.namespace!=kube-system
+NAMESPACE                          NAME                                                              READY   STATUS    RESTARTS      AGE     IP             NODE                                                  NOMINATED NODE   READINESS GATES
+dv-daulet-tokhtarov-8576-eso       dv-daulet-tokhtarov-8576-eso-external-secrets-6c99c54968-5rmtk    1/1     Running   0             3h19m   10.197.65.7    gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-kjsp   <none>           <none>
+dv-daulet-tokhtarov-8576-eso       dv-daulet-tokhtarov-8576-eso-external-secrets-cert-controlnhxpw   1/1     Running   0             3h19m   10.197.65.6    gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-kjsp   <none>           <none>
+dv-daulet-tokhtarov-8576-eso       dv-daulet-tokhtarov-8576-eso-external-secrets-webhook-6c49nnbx7   1/1     Running   0             3h19m   10.197.65.5    gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-kjsp   <none>           <none>
+dv-daulet-tokhtarov-8576-mon       alertmanager-dv-daulet-tokhtarov-8576-alertmanager-0              2/2     Running   0             3h17m   10.197.65.12   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-kjsp   <none>           <none>
+dv-daulet-tokhtarov-8576-mon       dv-daulet-tokhtarov-8576-alloy-66d7c6fc9b-2dxgs                   2/2     Running   0             16m     10.197.64.13   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-8qvk   <none>           <none>
+dv-daulet-tokhtarov-8576-mon       dv-daulet-tokhtarov-8576-grafana-5b477d8675-8fmmt                 3/3     Running   0             3h17m   10.197.65.11   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-kjsp   <none>           <none>
+dv-daulet-tokhtarov-8576-mon       dv-daulet-tokhtarov-8576-kube-state-metrics-7dfd8fd47b-ng6wx      1/1     Running   0             3h17m   10.197.65.10   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-kjsp   <none>           <none>
+dv-daulet-tokhtarov-8576-mon       dv-daulet-tokhtarov-8576-loki-0                                   2/2     Running   0             17m     10.197.64.12   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-8qvk   <none>           <none>
+dv-daulet-tokhtarov-8576-mon       dv-daulet-tokhtarov-8576-node-exporter-49t6m                      1/1     Running   0             3h17m   10.197.16.4    gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-kjsp   <none>           <none>
+dv-daulet-tokhtarov-8576-mon       dv-daulet-tokhtarov-8576-node-exporter-8hsq7                      1/1     Running   0             3h4m    10.197.16.5    gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-8qvk   <none>           <none>
+dv-daulet-tokhtarov-8576-mon       dv-daulet-tokhtarov-8576-node-exporter-kwhr8                      1/1     Running   0             120m    10.197.16.8    gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-n10l   <none>           <none>
+dv-daulet-tokhtarov-8576-mon       dv-daulet-tokhtarov-8576-operator-6b6896d78-x4l7k                 1/1     Running   0             3h17m   10.197.65.9    gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-kjsp   <none>           <none>
+dv-daulet-tokhtarov-8576-mon       prometheus-dv-daulet-tokhtarov-8576-prometheus-0                  2/2     Running   0             19m     10.197.66.8    gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-n10l   <none>           <none>
+dv-daulet-tokhtarov-8576-prod      dv-daulet-tokhtarov-8576-app-65d46fd8c7-62gdk                     1/1     Running   0             54s     10.197.66.16   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-n10l   <none>           1/1
+dv-daulet-tokhtarov-8576-prod      dv-daulet-tokhtarov-8576-app-65d46fd8c7-qlm2s                     1/1     Running   0             67s     10.197.66.14   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-n10l   <none>           1/1
+dv-daulet-tokhtarov-8576-prod      dv-daulet-tokhtarov-8576-backup-29949267-5ln6x                    0/1     Error     0             5m35s   10.197.64.17   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-8qvk   <none>           <none>
+dv-daulet-tokhtarov-8576-prod      dv-daulet-tokhtarov-8576-backup-29949267-5vh46                    0/1     Error     0             6m39s   10.197.64.15   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-8qvk   <none>           <none>
+dv-daulet-tokhtarov-8576-prod      dv-daulet-tokhtarov-8576-backup-29949267-kmsbw                    0/1     Error     0             6m5s    10.197.64.16   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-8qvk   <none>           <none>
+dv-daulet-tokhtarov-8576-prod      dv-daulet-tokhtarov-8576-postgres-0                               2/2     Running   0             65s     10.197.66.15   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-n10l   <none>           <none>
+dv-daulet-tokhtarov-8576-staging   dv-daulet-tokhtarov-8576-app-746ff797bc-vtzd8                     1/1     Running   2 (11m ago)   11m     10.197.66.12   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-n10l   <none>           <none>
+dv-daulet-tokhtarov-8576-staging   dv-daulet-tokhtarov-8576-postgres-0                               2/2     Running   0             11m     10.197.66.13   gke-dv-daulet-tokhta-dv-daulet-tokhta-4ebabc9f-n10l   <none>           <none>
+
+$ kubectl -n dv-daulet-tokhtarov-8576-prod get deploy dv-daulet-tokhtarov-8576-app -o jsonpath='{.spec.template.spec.containers[0].resources}{"\n"}{.spec.template.spec.containers[0].livenessProbe.httpGet}{"\n"}{.spec.template.spec.containers[0].readinessProbe.httpGet}{"\n"}'
+{"limits":{"cpu":"500m","memory":"256Mi"},"requests":{"cpu":"50m","memory":"128Mi"}}
+{"path":"/healthz","port":"http","scheme":"HTTP"}
+{"path":"/readyz","port":"http","scheme":"HTTP"}
+
+$ curl -s http://136.81.55.58/info
+{"app":"language-courses","owner":"Tokhtarov Daulet","version":"v1.0.0","git_sha":"58baf35f6890b287035c3122ae48acdae5b3dbd8","hostname":"dv-daulet-tokhtarov-8576-app-65d46fd8c7-qlm2s","db_engine":"postgresql","storage_backend":"gcs","analytics":false}
