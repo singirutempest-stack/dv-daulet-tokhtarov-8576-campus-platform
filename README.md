@@ -204,7 +204,8 @@ Teardown between sessions (stops everything that costs money, keeps the free par
 
 ```bash
 # namespaces first: this deletes the Ingress (load balancer) and the PVCs (disks) that GKE created outside Terraform
-kubectl delete namespace dv-daulet-tokhtarov-8576-prod dv-daulet-tokhtarov-8576-staging dv-daulet-tokhtarov-8576-mon dv-daulet-tokhtarov-8576-eso
+kubectl delete namespace dv-daulet-tokhtarov-8576-prod dv-daulet-tokhtarov-8576-staging dv-daulet-tokhtarov-8576-mon
+kubectl delete namespace dv-daulet-tokhtarov-8576-eso          # last, or the ExternalSecret finalizers hang the others
 terraform -chdir=infra destroy -target=google_container_cluster.main -target=google_compute_router_nat.nat -target=google_compute_instance.ops
 gcloud compute disks list --filter="name~pvc"                    # must be empty
 gcloud compute forwarding-rules list                             # must be empty
