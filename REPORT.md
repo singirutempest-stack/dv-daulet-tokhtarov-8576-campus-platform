@@ -5,6 +5,7 @@
 | Student | Tokhtarov Daulet, S23067810 |
 | Repository | https://github.com/singirutempest-stack/dv-daulet-tokhtarov-8576-campus-platform |
 | Final release | `v1.0.4` (earlier tags: `v0.1.0`, `v0.2.0`, `v1.0.0`, `v1.0.1`, `v1.0.2`, `v1.0.3`) |
+| Frozen at | tag `final`, commit `681b992` (code and evidence; this table row is the only later change) |
 | Cloud | GCP, free trial credit |
 | Live demo | https://136-81-55-58.sslip.io, shown live at the defence |
 | Evidence | command output in [docs/evidence/](docs/evidence/), screenshots in [docs/evidence/screenshots/](docs/evidence/screenshots/) |
