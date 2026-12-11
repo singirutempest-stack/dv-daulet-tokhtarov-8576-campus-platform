@@ -229,7 +229,7 @@ How they reach pods: External Secrets Operator with Workload Identity ([k8s/plat
 kubectl get externalsecret -A    # STATUS SecretSynced
 ```
 
-Rotation: `ops/rotate-db-password.sh dv-daulet-tokhtarov-8576-prod $PROJECT` changes the `app_rw` password in PostgreSQL, adds a new version in Secret Manager, waits until ESO updates the Kubernetes Secret, restarts the app and disables the old version. EVIDENCE: script output, `gcloud secrets versions list dv-daulet-tokhtarov-8576-db-app-rw-password`, `/readyz` 200 afterwards.
+Rotation: `ops/rotate-db-password.sh $PROJECT` changes the `app_rw` password in the PostgreSQL of staging and prod (they share the Secret Manager entry), adds a new version in Secret Manager, waits until ESO updates the Kubernetes Secret, restarts the app and disables the old version. EVIDENCE: script output, `gcloud secrets versions list dv-daulet-tokhtarov-8576-db-app-rw-password`, `/readyz` 200 afterwards.
 
 Proof nothing is in git/images: gitleaks job (whole history); `docker history` of the image shows no secret values; Terraform creates secret containers only, so state has no values; CI never prints secrets.
 

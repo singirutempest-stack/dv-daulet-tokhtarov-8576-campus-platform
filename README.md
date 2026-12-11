@@ -151,7 +151,7 @@ kubectl -n dv-daulet-tokhtarov-8576-prod rollout status deployment/dv-daulet-tok
 NS=dv-daulet-tokhtarov-8576-prod
 ops/backup.sh  $NS dv-daulet-tokhtarov-8576-backups            # same script the CronJob runs
 ops/restore.sh $NS dv-daulet-tokhtarov-8576-backups            # latest dump, or pass gs://... explicitly
-ops/rotate-db-password.sh $NS $PROJECT                         # app_rw: DB -> Secret Manager -> ESO -> pods
+ops/rotate-db-password.sh $PROJECT                             # app_rw: DB -> Secret Manager -> ESO -> pods
 ops/healthcheck.sh http://<ingress-ip>
 kubectl -n $NS create job --from=cronjob/dv-daulet-tokhtarov-8576-backup backup-now   # run the CronJob now
 ```
