@@ -4,7 +4,7 @@
 |---|---|
 | Student | Tokhtarov Daulet, S23067810 |
 | Repository | https://github.com/singirutempest-stack/dv-daulet-tokhtarov-8576-campus-platform |
-| Final release | `v1.0.3` (earlier tags: `v0.1.0`, `v0.2.0`, `v1.0.0`, `v1.0.1`, `v1.0.2`) |
+| Final release | `v1.0.4` (earlier tags: `v0.1.0`, `v0.2.0`, `v1.0.0`, `v1.0.1`, `v1.0.2`, `v1.0.3`) |
 | Cloud | GCP, free trial credit |
 | Live demo | https://136-81-55-58.sslip.io, shown live at the defence |
 | Evidence | command output in [docs/evidence/](docs/evidence/), screenshots in [docs/evidence/screenshots/](docs/evidence/screenshots/) |
@@ -173,7 +173,7 @@ dv-daulet-tokhtarov-8576-final.svc.id.goog
 
 ## 5. Docker and registry
 
-The [Dockerfile](Dockerfile) has two stages: the first builds a virtualenv, the second copies it into a clean `python:3.12-slim`. The app runs as uid 10001 and the image has a `HEALTHCHECK`. CI prints the size and scans the image before anything gets pushed; run [48703102941](https://github.com/singirutempest-stack/dv-daulet-tokhtarov-8576-campus-platform/actions/runs/48703102941) shows `image size 487MB`.
+The [Dockerfile](Dockerfile) has two stages: the first builds a virtualenv, the second copies it into a clean `python:3.12-slim`. The app runs as uid 10001 and the image has a `HEALTHCHECK`. CI prints the size and scans the image before anything gets pushed. The first version came out at 487 MB, which is too much for this app. In `v1.0.4` I dropped pip and the bytecode from the virtualenv, cleaned the apt leftovers, and moved the backends my variant does not use (MySQL, ClickHouse, S3) into `requirements-optional.txt`; `--build-arg WITH_OPTIONAL=1` brings them back. The CI log of the PR (#43) shows `image size 337MB`, and the virtualenv layer went from 159 MB to 93 MB. The rest is the `python:3.12-slim` base image.
 
 ```text
 $ kubectl -n dv-daulet-tokhtarov-8576-prod exec deployment/dv-daulet-tokhtarov-8576-app -- id
@@ -244,24 +244,32 @@ $ sort /tmp/drain-codes.txt | uniq -c
 
 This one took two rounds. In the first, a `curl` every 0.3 s through a password rotation restart and the whole `v1.0.1` prod deploy gave 1482 × `200` and 1 × `000`: one request waited more than 3 s and gave up (evidence: `cd_release_rollback.txt`). With the old 10 s `preStop` a pod could stop before the load balancer had dropped it.
 
-In `v1.0.3` the `preStop` is 25 s (grace period 45 s), and a `BackendConfig` gives the load balancer 30 s of connection draining and a faster `/readyz` health check ([k8s/overlays/prod/backend-config.yaml](k8s/overlays/prod/backend-config.yaml)). Then I ran the same kind of test through `rollout restart` and `rollout undo`:
+In `v1.0.3` the `preStop` is 25 s (grace period 45 s), and a `BackendConfig` gives the load balancer 30 s of connection draining and a faster `/readyz` health check ([k8s/overlays/prod/backend-config.yaml](k8s/overlays/prod/backend-config.yaml)). Then I ran the same kind of test through `rollout restart` and `rollout undo`. On `v1.0.3` it gave 172 × `200` and 1 × `000`.
+
+After the image got smaller I repeated it on `v1.0.4` (prod answers `"version":"v1.0.4"` at `/info`). A `curl` every 0.3 s through `rollout restart` and `rollout undo`, giving up after 3 s ([rollout.txt](docs/evidence/rollout.txt)):
 
 ```text
-$ kubectl -n dv-daulet-tokhtarov-8576-prod rollout restart deployment/dv-daulet-tokhtarov-8576-app
-deployment "dv-daulet-tokhtarov-8576-app" successfully rolled out
-$ kubectl -n dv-daulet-tokhtarov-8576-prod rollout undo deployment/dv-daulet-tokhtarov-8576-app
-deployment "dv-daulet-tokhtarov-8576-app" successfully rolled out
-
 $ awk '{print $1}' /tmp/rollout-codes.txt | sort | uniq -c
       1 000
-    172 200
+    221 200
 $ sort -k2 -n /tmp/rollout-codes.txt | tail -3      # code, seconds, time
-200 0.855462 06:31:00
-200 1.246337 06:30:52
-000 3.002881 06:31:12
+200 1.580372 07:35:26
+200 2.678496 07:35:47
+000 3.002983 07:36:03
 ```
 
-So it is still not perfect: one call in 173 timed out, and one more took 1.2 s. There were no 5xx at all. For comparison, 300 calls with no rollout going on were all 200 and the slowest took 0.43 s. My guess is a slow first request on a freshly started pod, but I ran out of time to prove it. A warm-up request before the pod reports ready would be my next try.
+One call in 222 gave up at 3 s again, and there were no 5xx. I wanted to know whether that request was lost or only slow, so I ran exactly the same test once more with a 10 s limit ([rollout-10s.txt](docs/evidence/rollout-10s.txt)):
+
+```text
+$ awk '{print $1}' /tmp/rollout-codes.txt | sort | uniq -c
+    218 200
+$ sort -k2 -n /tmp/rollout-codes.txt | tail -3
+200 1.270404 07:39:51
+200 1.941886 07:39:11
+200 2.282240 07:38:55
+```
+
+All 218 answered with 200 and the slowest took 2.3 s, so no request was lost. A few answers do take 2 to 3 s while pods are swapped, and a client with a 3 s limit can give up on one of them. For comparison, 300 calls with no rollout going on were all 200 and the slowest took 0.43 s. My guess is a slow first request on a freshly started pod on a small Spot node. I did not prove it; a warm-up request before the pod reports ready would be my next try.
 
 Rollback through the pipeline (section 12) brought `v1.0.0` back:
 
@@ -486,6 +494,7 @@ Runs worth opening:
 | rollback to v1.0.0 through `workflow_dispatch` | [48704813327](https://github.com/singirutempest-stack/dv-daulet-tokhtarov-8576-campus-platform/actions/runs/48704813327) |
 | v1.0.2 approved and deployed to prod | [48706268761](https://github.com/singirutempest-stack/dv-daulet-tokhtarov-8576-campus-platform/actions/runs/48706268761) |
 | v1.0.3 (HTTPS) approved and deployed; the first attempt failed on RBAC (section 16) | [48726564350](https://github.com/singirutempest-stack/dv-daulet-tokhtarov-8576-campus-platform/actions/runs/48726564350) |
+| v1.0.4 (337 MB image) approved and deployed; my first tag push sat on the wrong commit, [48736892797](https://github.com/singirutempest-stack/dv-daulet-tokhtarov-8576-campus-platform/actions/runs/48736892797) failed, I moved the tag to `main` | [48737048020](https://github.com/singirutempest-stack/dv-daulet-tokhtarov-8576-campus-platform/actions/runs/48737048020) |
 
 CI reaches GCP through Workload Identity Federation (`google-github-actions/auth` with `workload_identity_provider`). The provider only accepts tokens where `assertion.repository == 'singirutempest-stack/dv-daulet-tokhtarov-8576-campus-platform'`. GitHub stores no cloud keys, just four variables: `GCP_PROJECT_ID`, `GCP_WIF_PROVIDER`, `GCP_CI_SA` and `APP_HOST`. The private cluster is reached through the GKE DNS endpoint, which checks Google IAM.
 
@@ -530,7 +539,7 @@ The VPC, service accounts, Workload Identity pool, registry, buckets and secrets
 
 ### Bringing it back
 
-For the defence I ran `ops/up.sh` again on the same project, and it did not go smoothly. I had exported an access token by hand; it expired while the cluster was being created, Terraform got a `401` and could not save its state, and the cluster came back tainted. I pushed the saved `errored.tfstate`, released my own stale lock and ran `up.sh` again. That run replaced the cluster and finished with `UP-OK`. `up.sh` now refuses a hand-exported token and checks the Cloud Shell credentials before it starts. After that `main` went to staging and `v1.0.3` to prod.
+For the defence I ran `ops/up.sh` again on the same project, and it did not go smoothly. I had exported an access token by hand; it expired while the cluster was being created, Terraform got a `401` and could not save its state, and the cluster came back tainted. I pushed the saved `errored.tfstate`, released my own stale lock and ran `up.sh` again. That run replaced the cluster and finished with `UP-OK`. `up.sh` now refuses a hand-exported token and checks the Cloud Shell credentials before it starts. After that `main` went to staging and `v1.0.3` to prod. A few hours later `v1.0.4` with the smaller image followed.
 
 ## 14. Decisions (ADRs)
 
@@ -560,11 +569,11 @@ Most of the fixes came from running the real thing. Very few were in the first d
 | No curl in the backup image either | the manual run after v1.0.1 failed | alpine gcloud image, tested in a throwaway pod first (#34) |
 | Rotation broke staging | staging CrashLoopBackOff, two staging deploys timed out | rotate every namespace that shares the secret (#33) |
 | gitleaks flagged secret names | CI `secrets` failed on the evidence branch | allowlist for prefixed names only (#31) |
-| A request lost during a rollout | 1 × `000` in 1483 calls | `preStop` 25 s, BackendConfig draining (#37); 1 in 173 still slow, see section 6 |
+| A request lost during a rollout | 1 × `000` in 1483 calls | `preStop` 25 s, BackendConfig draining (#37); on `v1.0.4` 1 in 222 still gives up at 3 s, but 218 of 218 succeed with a 10 s limit, see section 6 |
 | No HTTPS | HTTP only | static IP and a managed certificate for `<ip>.sslip.io` (#37) |
 | Rebuild with a hand-exported token | `401` in the middle of `terraform apply`, state not saved, tainted cluster | `up.sh` checks credentials and refuses the token (#37) |
 | CI could not create the new GKE objects | `v1.0.3` prod deploy: Forbidden on `managedcertificates` and `backendconfigs` | CI role extended (#38) |
 | Empty registry after a rebuild | a manual deploy of an old tag would find no image | manual deploys rebuild a missing image from the tag (#35) |
 | Teardown hung | namespaces stuck in Terminating after ESO went first | ESO namespace is deleted last (`ops/teardown.sh`) |
 
-If I had another week, I would put the app on a real domain with an HTTP to HTTPS redirect, warm up new pods before they take traffic, shrink the image (487 MB is too much for this app), add WAL archiving for point in time recovery, and give staging and prod separate Secret Manager entries so a staging rotation can never touch prod.
+If I had another week, I would put the app on a real domain with an HTTP to HTTPS redirect, warm up new pods before they take traffic, shrink the image further (337 MB is better than the first 487 MB, but the base image is most of it), add WAL archiving for point in time recovery, and give staging and prod separate Secret Manager entries so a staging rotation can never touch prod.
