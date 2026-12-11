@@ -6,8 +6,19 @@ namePrefix: dv-daulet-tokhtarov-8576-
 resources:
   - ../../base
   - ingress.yaml
+  - managed-cert.yaml
+  - backend-config.yaml
   - hpa.yaml
   - backup-cronjob.yaml
+patches:
+  - target:
+      kind: Service
+      name: app
+    patch: |-
+      - op: add
+        path: /metadata/annotations
+        value:
+          cloud.google.com/backend-config: '{"default": "dv-daulet-tokhtarov-8576-app"}'
 configMapGenerator:
   - name: app-config
     behavior: merge

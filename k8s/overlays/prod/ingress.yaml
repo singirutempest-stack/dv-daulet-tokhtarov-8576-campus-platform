@@ -5,6 +5,9 @@ metadata:
   name: app
   annotations:
     kubernetes.io/ingress.class: gce
+    # names are written out: kustomize namePrefix does not rewrite annotation values
+    kubernetes.io/ingress.global-static-ip-name: dv-daulet-tokhtarov-8576-ingress-ip
+    networking.gke.io/managed-certificates: dv-daulet-tokhtarov-8576-app
 spec:
   defaultBackend:
     service:

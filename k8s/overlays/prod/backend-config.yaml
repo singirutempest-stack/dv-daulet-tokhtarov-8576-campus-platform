@@ -1,0 +1,16 @@
+# Load balancer settings for the app Service. When a pod starts terminating its NEG endpoint is
+# removed and the LB lets requests already in flight finish for up to 30 s.
+apiVersion: cloud.google.com/v1
+kind: BackendConfig
+metadata:
+  name: app
+spec:
+  connectionDraining:
+    drainingTimeoutSec: 30
+  healthCheck:
+    type: HTTP
+    requestPath: /readyz
+    port: 8000
+    checkIntervalSec: 5
+    healthyThreshold: 1
+    unhealthyThreshold: 2

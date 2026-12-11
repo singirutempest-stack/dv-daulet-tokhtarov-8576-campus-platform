@@ -1,0 +1,10 @@
+# Google-managed TLS certificate for the Ingress. APP_HOST is replaced by the deploy job with the
+# GitHub variable APP_HOST (terraform output app_host). After a rebuild Google needs 15 to 60
+# minutes to issue it; plain HTTP keeps working meanwhile, so there is no redirect to HTTPS.
+apiVersion: networking.gke.io/v1
+kind: ManagedCertificate
+metadata:
+  name: app
+spec:
+  domains:
+    - APP_HOST
