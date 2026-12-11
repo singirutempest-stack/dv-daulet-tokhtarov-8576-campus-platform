@@ -106,4 +106,5 @@ jobs:
         run: *install-trivy
       - run: docker build -t language-courses:ci .
       - run: docker image ls language-courses:ci --format 'image size {{.Size}}'
+      - run: docker history language-courses:ci --format '{{.Size}}  {{.CreatedBy}}' | head -12
       - run: trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --ignorefile .trivyignore language-courses:ci
