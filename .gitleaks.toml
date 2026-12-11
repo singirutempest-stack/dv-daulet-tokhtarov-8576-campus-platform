@@ -10,3 +10,10 @@ regexTarget = "line"
 regexes = [
   '''^\s*(key|existingSecret|envFromSecret|name):\s+dv-daulet-tokhtarov-8576-[a-z0-9-]+\s*(#.*)?$''',
 ]
+
+[[allowlists]]
+description = "A detected value that is itself a prefixed resource name (e.g. `terraform output secret_ids`)"
+regexTarget = "secret"
+regexes = [
+  '''^dv-daulet-tokhtarov-8576-[a-z0-9-]+$''',
+]
