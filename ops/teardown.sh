@@ -25,12 +25,14 @@ for _ in $(seq 30); do
 done
 
 terraform -chdir=infra destroy -input=false -auto-approve -no-color \
-  -target=google_container_cluster.main -target=google_compute_router_nat.nat -target=google_compute_instance.ops | tail -3
+  -target=google_container_cluster.main -target=google_compute_router_nat.nat -target=google_compute_instance.ops \
+  -target=google_compute_global_address.ingress | tail -3
 
 echo "--- left over (each list must be empty)"
 gcloud container clusters list
 gcloud compute instances list
 gcloud compute forwarding-rules list
 gcloud compute disks list
+gcloud compute addresses list
 gcloud compute routers nats list --router "$PFX-router" --region us-central1 2>/dev/null || true
 date -u +"teardown finished %FT%TZ"

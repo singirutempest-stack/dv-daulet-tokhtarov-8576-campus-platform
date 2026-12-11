@@ -2,6 +2,17 @@
 
 All notable changes to this project. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [SemVer](https://semver.org/).
 
+## [1.0.3]
+
+### Added
+- HTTPS for prod: static global IP, Google-managed certificate for `<ip>.sslip.io`, `APP_HOST` set by `ops/up.sh` (#37).
+- `BackendConfig` with 30 s connection draining and a `/readyz` health check (#37).
+- Manual deploys rebuild a missing image from the tag (#35); `ops/teardown.sh` (#36).
+
+### Changed
+- `preStop` 25 s and grace period 45 s, so the load balancer drops a pod before it stops (#37).
+- The ops VM gets its `app-url` from Terraform (#37).
+
 ## [1.0.2]
 
 ### Fixed

@@ -35,7 +35,7 @@ resource "google_compute_instance" "ops" {
   metadata = {
     enable-oslogin         = "TRUE"
     block-project-ssh-keys = "TRUE"
-    app-url                = "" # set after the first deploy: gcloud compute instances add-metadata ... app-url=http://<ingress-ip>
+    app-url                = "https://${local.app_host}"
   }
   metadata_startup_script = templatefile("${path.module}/ops-vm-startup.sh.tftpl", {
     healthcheck = file("${path.module}/../ops/healthcheck.sh")
@@ -52,8 +52,5 @@ resource "google_compute_instance" "ops" {
     enable_integrity_monitoring = true
   }
 
-  lifecycle {
-    ignore_changes = [metadata["app-url"]]
-  }
   depends_on = [google_project_service.apis]
 }

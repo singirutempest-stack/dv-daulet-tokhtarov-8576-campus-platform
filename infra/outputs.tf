@@ -3,6 +3,15 @@ output "cluster_name" {
   value       = google_container_cluster.main.name
 }
 
+output "app_host" {
+  description = "GitHub variable APP_HOST: the DNS name on the prod TLS certificate"
+  value       = local.app_host
+}
+
+output "ingress_ip" {
+  value = google_compute_global_address.ingress.address
+}
+
 output "zone" {
   value = var.zone
 }

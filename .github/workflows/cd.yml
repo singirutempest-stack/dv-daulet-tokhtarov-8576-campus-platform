@@ -119,8 +119,14 @@ jobs:
       - run: gcloud container clusters get-credentials "$PREFIX-gke" --zone "$ZONE" --project "${{ vars.GCP_PROJECT_ID }}" --dns-endpoint
       - name: Render and apply k8s/overlays/${{ env.OVERLAY }}
         working-directory: k8s/overlays/${{ env.OVERLAY }}
+        env:
+          APP_HOST: ${{ vars.APP_HOST }}
         run: |
           cp ../../../ops/backup.sh .
+          if [ "$OVERLAY" = prod ]; then
+            [ -n "$APP_HOST" ] || { echo "GitHub variable APP_HOST is empty: run ops/up.sh" >&2; exit 1; }
+            sed -i "s/APP_HOST/$APP_HOST/" managed-cert.yaml
+          fi
           kustomize edit set image "language-courses=$IMAGE:$TAG"
           printf 'APP_VERSION=%s\nGIT_SHA=%s\n' "$TAG" "$SHA" > version.properties
           kustomize build . | kubectl apply -f -

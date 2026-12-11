@@ -26,7 +26,7 @@ spec:
     spec:
       serviceAccountName: app
       automountServiceAccountToken: false
-      terminationGracePeriodSeconds: 30
+      terminationGracePeriodSeconds: 45
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
@@ -75,9 +75,9 @@ spec:
             periodSeconds: 5
             failureThreshold: 2
           lifecycle:
-            preStop: # let the load balancer stop sending traffic before uvicorn exits
+            preStop: # the LB needs up to ~20 s to drop a NEG endpoint; keep serving until then
               exec:
-                command: ["sleep", "10"]
+                command: ["sleep", "25"]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
