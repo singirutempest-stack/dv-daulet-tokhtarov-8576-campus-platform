@@ -10,4 +10,4 @@ prometheus-client==0.21.1
 clickhouse-connect==0.8.17
 boto3==1.38.0
 google-cloud-storage==3.1.0
-requests==2.31.0  # pinned: transitive via google-cloud-storage and boto3
+requests==2.33.0  # pinned: transitive via google-cloud-storage and boto3
