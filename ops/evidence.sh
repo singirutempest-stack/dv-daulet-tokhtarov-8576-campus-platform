@@ -138,13 +138,22 @@ drain() {
 
 rollout() {
   run kubectl -n "$NS" rollout history "$APP"
-  ( for _ in $(seq 90); do curl -s -o /dev/null -w '%{http_code}\n' --max-time 3 "$URL/api/items"; sleep 0.5; done ) > /tmp/rollout-codes.txt &
+  # traffic through the load balancer for the whole restart and undo, plus the 25 s preStop of the last old pods
+  rm -f /tmp/rollout-stop
+  # curl exits non-zero on a timeout; without "|| true" set -e ended the loop at the first one
+  ( while [ ! -f /tmp/rollout-stop ]; do
+      curl -s -o /dev/null -w "%{http_code} %{time_total} $(date -u +%T)\n" --max-time 3 "$URL/api/items" || true
+      sleep 0.3
+    done ) > /tmp/rollout-codes.txt &
+  local loop=$!
   run kubectl -n "$NS" rollout restart "$APP"
   run kubectl -n "$NS" rollout status "$APP" --timeout=300s
-  wait
-  run "sort /tmp/rollout-codes.txt | uniq -c"
   run kubectl -n "$NS" rollout undo "$APP"
   run kubectl -n "$NS" rollout status "$APP" --timeout=300s
+  sleep 40
+  touch /tmp/rollout-stop; wait "$loop"
+  run "awk '{print \$1}' /tmp/rollout-codes.txt | sort | uniq -c"
+  run "sort -k2 -n /tmp/rollout-codes.txt | tail -3"
   run kubectl -n "$NS" rollout history "$APP"
   run curl -s "$URL/info"
 }
@@ -183,6 +192,14 @@ logs() {
   kill "$pf"
 }
 
+https() {
+  local host; host=$(kubectl -n "$NS" get managedcertificate "$PFX-app" -o jsonpath='{.spec.domains[0]}')
+  run kubectl -n "$NS" get managedcertificate "$PFX-app"
+  run "curl -sS -o /dev/null -w 'https %{http_code} verify=%{ssl_verify_result}\n' https://$host/healthz"
+  run "echo | openssl s_client -connect $host:443 -servername $host 2>/dev/null | openssl x509 -noout -subject -issuer -dates"
+  run "curl -s https://$host/info"
+}
+
 linux() {
   run ops/backup.sh
   run ops/restore.sh
@@ -197,7 +214,7 @@ terraform_plan() {
   run terraform -chdir=infra output
 }
 
-ALL="cluster network identity image database backup restore secrets monitoring logs hpa drain rollout alert linux terraform_plan"
+ALL="cluster network identity image database backup restore secrets monitoring logs hpa drain rollout https alert linux terraform_plan"
 # shellcheck disable=SC2086 # split the default list into words on purpose
 [ $# -gt 0 ] || set -- $ALL
 for s in "$@"; do
