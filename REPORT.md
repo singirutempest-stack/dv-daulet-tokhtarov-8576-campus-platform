@@ -80,7 +80,7 @@ Branch protection on `main`: a pull request is required, the six CI checks (`tes
 
 ![Branch protection: no bypass, no force push](docs/evidence/screenshots/03b-branch-protection-force-push.jpg)
 
-All work went through pull requests: 20 PRs merged (#2 to #34), each one from its own branch and linked to an issue, with Conventional Commit titles (`feat`, `fix`, `ci`, `docs`, `chore`). Eight of them fix problems I hit while running the platform; they are listed in section 16.
+All work went through pull requests: 21 PRs merged (#2 to #35), plus the one with this report, each one from its own branch and linked to an issue, with Conventional Commit titles (`feat`, `fix`, `ci`, `docs`, `chore`). Eight of them fix problems I hit while running the platform; they are listed in section 16.
 
 ![Merged pull requests](docs/evidence/screenshots/03c-merged-pull-requests.jpg)
 
@@ -446,7 +446,29 @@ No changes. Your infrastructure matches the configuration.
 
 From zero: [ops/up.sh](ops/up.sh) takes a project ID, a billing account and the GitHub repo. It creates the project, links billing, makes the state bucket, sets a $30 budget with alerts, writes `terraform.tfvars`, runs `terraform apply`, deletes the default network, generates the secrets, installs ESO, kube-prometheus-stack, Loki and Alloy (`ops/install-platform.sh`) and sets the GitHub variables. After that a push to `main` or a tag deploys the app. I built the platform this way for this report, and `terraform apply` from zero found the Workload Identity ordering bug fixed in #20.
 
-DESTROY_EVIDENCE
+**Teardown** (evidence: `teardown.txt`). [ops/teardown.sh](ops/teardown.sh) removes everything that costs money: the app, monitoring and ESO namespaces (so GKE deletes the load balancer and the PVC disks it created), then `terraform destroy` on the cluster, Cloud NAT and the ops VM. Prod was serving `v1.0.2` when the teardown started. The second run (after the fix below) printed:
+
+```text
+teardown started 2026-12-11T03:50:33Z
+namespace "dv-daulet-tokhtarov-8576-prod" deleted
+namespace "dv-daulet-tokhtarov-8576-staging" deleted
+namespace "dv-daulet-tokhtarov-8576-mon" deleted
+Destroy complete! Resources: 4 destroyed.
+--- left over (each list must be empty)
+Listed 0 items.
+Listed 0 items.
+Listed 0 items.
+teardown finished 2026-12-11T03:59:47Z
+
+$ gcloud compute disks list
+Listed 0 items.
+$ gcloud compute addresses list
+Listed 0 items.
+```
+
+The first attempt deleted all four namespaces at once. The External Secrets controller disappeared first, so nobody removed the finalizers on the ExternalSecrets and the other namespaces hung in `Terminating`. I deleted the stale ESO webhook, cleared the finalizers by hand, and changed the script to delete the ESO namespace last.
+
+The VPC, service accounts, the Workload Identity pool, the registry with its images, the buckets and the secrets stay. They cost cents a month, and a deleted Workload Identity pool keeps its ID reserved for 30 days, so destroying it would block the next `terraform apply` with the same names. Before the defence: `ops/up.sh` brings the rest back, and `gh workflow run cd.yml -f environment=production -f tag=v1.0.2` deploys the release (if the registry is ever empty, that run rebuilds the image from the tag first, PR #35).
 
 ## 14. Decisions (ADRs)
 
@@ -460,7 +482,7 @@ DESTROY_EVIDENCE
 
 ## 15. Cost and teardown
 
-Estimate for us-central1 if it ran all month: 3 × e2-medium Spot about $22, HTTP load balancer about $18, Cloud NAT about $3, disks about $5, ops VM public IP about $4. The management fee of one zonal cluster and the e2-micro VM are covered by the free tier. That is about $52 a month, or $1.70 a day. The platform ran only while I built it and collected evidence (about 5 hours), and the budget alert was set at $30.
+Estimate for us-central1 if it ran all month: 3 × e2-medium Spot about $22, HTTP load balancer about $18, Cloud NAT about $3, disks about $5, ops VM public IP about $4. The management fee of one zonal cluster and the e2-micro VM are covered by the free tier. That is about $52 a month, or $1.70 a day. The platform ran only while I built it and collected evidence (about 5 hours), and the budget alert was set at $30. After the teardown in section 13 nothing billable is left running.
 
 ## 16. Problems I hit and what I changed
 
@@ -476,5 +498,7 @@ Most of the fix PRs came from running the real platform, not from the first desi
 | Backup image had no curl either | the manual run after v1.0.1 failed | alpine gcloud image, tested with a throwaway pod first (#34) |
 | Rotation broke staging | staging CrashLoopBackOff, two staging deploys timed out | rotate every namespace that shares the secret (#33) |
 | gitleaks false positive on secret names | CI `secrets` failed on the evidence branch | allowlist for prefixed names only (#31) |
+| Empty registry after a rebuild | a manual deploy of an old tag would find no image | manual deploys rebuild a missing image from the tag (#35) |
+| Teardown hung | namespaces stuck in Terminating after ESO was deleted first | delete the ESO namespace last (`ops/teardown.sh`) |
 
 What I would do next: HTTPS with a managed certificate, a slimmer base image (the current one is 487 MB), WAL archiving for point in time recovery, a longer `preStop` to remove the last timeout during deploys, and separate Secret Manager entries per environment so a staging rotation can never touch prod.
