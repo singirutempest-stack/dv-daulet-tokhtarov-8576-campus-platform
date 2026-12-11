@@ -9,6 +9,7 @@ resources:
   - external-secrets.yaml
   - postgres/statefulset.yaml
   - network-policy.yaml
+  - monitoring.yaml
 configMapGenerator:
   - name: app-config
     literals:

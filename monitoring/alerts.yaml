@@ -1,0 +1,47 @@
+# Variant thresholds: 5xx error rate above 2 %, p95 latency above 800 ms.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: dv-daulet-tokhtarov-8576-alerts
+  namespace: dv-daulet-tokhtarov-8576-mon
+spec:
+  groups:
+    - name: language-courses
+      rules:
+        - alert: LanguageCoursesHighErrorRate
+          expr: |
+            100 * sum by (namespace) (rate(http_requests_total{namespace=~"dv-daulet-tokhtarov-8576-.*", route!="/metrics", status=~"5.."}[5m]))
+              / sum by (namespace) (rate(http_requests_total{namespace=~"dv-daulet-tokhtarov-8576-.*", route!="/metrics"}[5m]))
+              > 2
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "5xx error rate above 2% in {{ $labels.namespace }}"
+            description: "{{ $value | printf \"%.1f\" }}% of requests failed over the last 5 minutes."
+        - alert: LanguageCoursesHighLatencyP95
+          expr: |
+            1000 * histogram_quantile(0.95,
+              sum by (namespace, le) (rate(http_request_duration_seconds_bucket{namespace=~"dv-daulet-tokhtarov-8576-.*", route!="/metrics"}[5m])))
+              > 800
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "p95 latency above 800 ms in {{ $labels.namespace }}"
+            description: "p95 is {{ $value | printf \"%.0f\" }} ms."
+        - alert: LanguageCoursesDatabaseDown
+          expr: |
+            pg_up{namespace="dv-daulet-tokhtarov-8576-prod"} == 0
+              or absent(pg_up{namespace="dv-daulet-tokhtarov-8576-prod"})
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "PostgreSQL in prod is down or not scraped"
+        - alert: LanguageCoursesPodRestarting
+          expr: increase(kube_pod_container_status_restarts_total{namespace=~"dv-daulet-tokhtarov-8576-.*"}[15m]) > 2
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.pod }} restarted more than twice in 15 minutes"
