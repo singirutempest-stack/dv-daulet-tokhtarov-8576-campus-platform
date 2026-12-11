@@ -29,7 +29,7 @@ singleBinary:
     enabled: true
     size: 10Gi
   resources:
-    requests: { cpu: 100m, memory: 256Mi }
+    requests: { cpu: 50m, memory: 256Mi }
 backend: { replicas: 0 }
 read: { replicas: 0 }
 write: { replicas: 0 }

@@ -57,7 +57,7 @@ spec:
               value: /run/secrets/app/db-password
           resources:
             requests:
-              cpu: 100m
+              cpu: 50m # measured idle ~5m; HPA targets 70% of this
               memory: 128Mi
             limits:
               cpu: 500m
