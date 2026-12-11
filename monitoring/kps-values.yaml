@@ -48,6 +48,12 @@ grafana:
     userKey: admin-user
     passwordKey: admin-password
   envFromSecret: dv-daulet-tokhtarov-8576-grafana # APP_RO_PASSWORD for the datasource below
+  # Grafana has no Service outside the cluster (ClusterIP, reached with kubectl port-forward),
+  # so read-only anonymous access is safe; changing anything still needs the admin login.
+  grafana.ini:
+    auth.anonymous:
+      enabled: true
+      org_role: Viewer
   sidecar:
     dashboards:
       enabled: true
