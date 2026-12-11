@@ -33,6 +33,16 @@
             "selected": false
           }
         ]
+      },
+      {
+        "name": "request_id",
+        "type": "textbox",
+        "label": "request_id (regex)",
+        "query": ".*",
+        "current": {
+          "text": ".*",
+          "value": ".*"
+        }
       }
     ]
   },
@@ -505,6 +515,35 @@
           "rawQuery": true,
           "editorMode": "code",
           "rawSql": "SELECT language, count(*) AS courses FROM items GROUP BY language ORDER BY courses DESC"
+        }
+      ]
+    },
+    {
+      "type": "logs",
+      "title": "App logs (filter by request_id)",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 36,
+        "w": 12,
+        "h": 8
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "{namespace=\"$namespace\", app=\"app\"} | json | request_id=~\"$request_id\""
         }
       ]
     }

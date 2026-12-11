@@ -54,6 +54,10 @@ grafana:
       label: grafana_dashboard
       searchNamespace: ALL
   additionalDataSources:
+    - name: Loki
+      uid: loki
+      type: loki
+      url: http://dv-daulet-tokhtarov-8576-loki.dv-daulet-tokhtarov-8576-mon.svc:3100
     # reporting goes through the read-only role
     - name: language-courses-db
       uid: language-courses-db

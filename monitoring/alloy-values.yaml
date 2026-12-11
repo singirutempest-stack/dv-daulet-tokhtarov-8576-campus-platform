@@ -1,0 +1,10 @@
+# helm: grafana/alloy, release dv-daulet-tokhtarov-8576-alloy.
+# One replica reads pod logs through the Kubernetes API (loki.source.kubernetes),
+# so no hostPath mounts are needed. The pipeline is in alloy-config.alloy.
+fullnameOverride: dv-daulet-tokhtarov-8576-alloy
+controller:
+  type: deployment
+  replicas: 1
+alloy:
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
