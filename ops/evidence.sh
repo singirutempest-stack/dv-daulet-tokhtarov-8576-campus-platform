@@ -104,7 +104,7 @@ secrets() {
   run kubectl get externalsecret -A
   run kubectl get clustersecretstore
   run gcloud secrets versions list "$PFX-db-app-rw-password" --format="'table(name,state,createTime)'"
-  run ops/rotate-db-password.sh "$NS" "$PROJECT"
+  run ops/rotate-db-password.sh "$PROJECT"
   run gcloud secrets versions list "$PFX-db-app-rw-password" --format="'table(name,state,createTime)'"
   run curl -s "$URL/readyz"
   run "curl -s -X POST $URL/api/items -H 'content-type: application/json' -d '{\"title\":\"After rotation\",\"language\":\"en\"}'"
