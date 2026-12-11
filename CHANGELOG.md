@@ -2,6 +2,14 @@
 
 All notable changes to this project. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [SemVer](https://semver.org/).
 
+## [1.0.2]
+
+### Fixed
+- Backup job: the `google-cloud-cli:stable` image has no curl, so the kubectl download from 1.0.1 failed. The job runs on `google-cloud-cli:595.0.0-alpine` (#34).
+- `ops/rotate-db-password.sh` sets the new `app_rw` password in every namespace that syncs the shared secret; rotating prod alone had left staging in CrashLoopBackOff (#33).
+- `ops/healthcheck.sh` printed `000000` for an unreachable URL (#32).
+- gitleaks allowlist covers values that are prefixed resource names, such as the `terraform output secret_ids` list (#31).
+
 ## [1.0.1]
 
 ### Fixed
