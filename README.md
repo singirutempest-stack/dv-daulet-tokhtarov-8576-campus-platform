@@ -19,7 +19,7 @@ The app comes from the course template (`campus-app`). I changed it only a littl
 | vpc_cidr | `10.197.0.0/16` | [infra/network.tf](infra/network.tf) (subnets, pod and service ranges are cut from it) |
 | db_engine | postgresql | [k8s/base/postgres/statefulset.yaml](k8s/base/postgres/statefulset.yaml) (PostgreSQL 18, self-hosted) |
 | clickhouse_required | no | ClickHouse is not deployed |
-| cluster | managed-k8s-if-credits | GKE Standard, zonal, 2 nodes: [infra/gke.tf](infra/gke.tf) |
+| cluster | managed-k8s-if-credits | GKE Standard, zonal, 3 e2-medium Spot nodes: [infra/gke.tf](infra/gke.tf) |
 | logging_stack | loki-alloy | [monitoring/loki-values.yaml](monitoring/loki-values.yaml), [monitoring/alloy-config.alloy](monitoring/alloy-config.alloy) |
 | password_min_length | 15 | `passwordcheck.min_password_length=15` in the StatefulSet, `PASSWORD_MIN_LENGTH=15` in the app and in CI |
 | password_require_symbol | no | `PASSWORD_REQUIRE_SYMBOL=false`, [ops/check-password-policy.sh](ops/check-password-policy.sh) |
@@ -198,7 +198,7 @@ make venv && make test && make lint
 
 ## Cost and teardown
 
-Estimate for us-central1 (confirm in the Google Cloud Pricing Calculator, the link goes into the report): 2 x e2-medium Spot nodes about $15/month, HTTP load balancer about $18, Cloud NAT about $3, disks about $5, the ops VM external IP about $4. The GKE management fee for one zonal cluster is covered by the free tier credit and the e2-micro ops VM is Always Free. Total about $45/month, about $1.50 a day. I keep the platform up only while I record evidence and destroy it afterwards.
+Estimate for us-central1 (confirm in the Google Cloud Pricing Calculator, the link goes into the report): 3 x e2-medium Spot nodes about $22/month, HTTP load balancer about $18, Cloud NAT about $3, disks about $5, the ops VM external IP about $4. The GKE management fee for one zonal cluster is covered by the free tier credit and the e2-micro ops VM is Always Free. Total about $52/month, about $1.70 a day. I keep the platform up only while I record evidence and destroy it afterwards.
 
 Teardown:
 

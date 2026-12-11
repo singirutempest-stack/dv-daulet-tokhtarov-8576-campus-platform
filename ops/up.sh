@@ -34,6 +34,15 @@ EOF
 terraform -chdir=infra init -input=false -backend-config="bucket=$PROJECT-tfstate"
 terraform -chdir=infra apply -input=false -auto-approve
 
+# Enabling Compute creates a "default" network whose rules open SSH and RDP to 0.0.0.0/0.
+# Nothing here uses it, so it goes.
+if gcloud compute networks describe default >/dev/null 2>&1; then
+  for rule in $(gcloud compute firewall-rules list --filter='network~networks/default$' --format='value(name)'); do
+    gcloud compute firewall-rules delete "$rule" -q
+  done
+  gcloud compute networks delete default -q
+fi
+
 ops/init-secrets.sh "$PROJECT"
 ops/install-platform.sh "$PROJECT"
 

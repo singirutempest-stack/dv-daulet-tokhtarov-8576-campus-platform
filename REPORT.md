@@ -20,7 +20,7 @@ How to read this report: every section links to the file in the repo and has the
 | vpc_cidr | 10.197.0.0/16 | `infra/variables.tf`, `infra/network.tf`; `terraform output subnets` |
 | db_engine | postgresql | `k8s/base/postgres/statefulset.yaml` (PostgreSQL 18) |
 | clickhouse_required | no | not deployed |
-| cluster | managed-k8s-if-credits | GKE Standard zonal, 2 × e2-medium Spot nodes: `infra/gke.tf` |
+| cluster | managed-k8s-if-credits | GKE Standard zonal, 3 × e2-medium Spot nodes: `infra/gke.tf` |
 | logging_stack | loki-alloy | `monitoring/loki-values.yaml`, `monitoring/alloy-config.alloy` |
 | password_min_length | 15 | `passwordcheck.min_password_length=15` in the StatefulSet args; `PASSWORD_MIN_LENGTH=15` in base ConfigMap and in `ci.yml` |
 | password_require_symbol | no | `PASSWORD_REQUIRE_SYMBOL=false` (`app/security.py`, base ConfigMap, `ci.yml`); passwordcheck needs letters + non-letters only |
@@ -313,7 +313,7 @@ Where state lives: bucket `gs://<project>-tfstate` (created once by hand, versio
 
 ## 15. Cost and teardown
 
-Monthly estimate: `<Pricing Calculator link>`. My estimate for us-central1: 2 × e2-medium Spot about $15, HTTP LB about $18, Cloud NAT about $3, disks about $5, ops VM IP about $4, GKE fee covered by the free tier credit, e2-micro free. About $45/month, about $1.50/day; the platform ran only for the evidence sessions.
+Monthly estimate: `<Pricing Calculator link>`. My estimate for us-central1: 3 × e2-medium Spot about $22, HTTP LB about $18, Cloud NAT about $3, disks about $5, ops VM IP about $4, GKE fee covered by the free tier credit, e2-micro free. About $52/month, about $1.70/day; the platform ran only for the evidence sessions.
 
 What I destroyed and when: EVIDENCE `terraform destroy` output with date; `gcloud compute disks list`, `gcloud compute forwarding-rules list` empty afterwards.
 
