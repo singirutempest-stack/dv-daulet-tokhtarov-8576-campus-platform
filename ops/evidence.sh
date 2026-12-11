@@ -189,7 +189,7 @@ linux() {
   run ops/healthcheck.sh
   run ops/healthcheck.sh http://127.0.0.1:9
   run ops/healthcheck.sh "$URL"
-  run "gcloud compute ssh $PFX-ops --zone us-central1-a --tunnel-through-iap --quiet --command 'systemctl list-timers healthcheck.timer --no-pager; journalctl -u healthcheck -n 5 --no-pager'"
+  run "gcloud compute ssh $PFX-ops --zone us-central1-a --tunnel-through-iap --quiet --command 'systemctl list-timers healthcheck.timer --no-pager; sudo journalctl -u healthcheck -n 6 --no-pager -o short-iso'"
 }
 
 terraform_plan() {
