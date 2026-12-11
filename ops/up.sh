@@ -6,6 +6,11 @@ set -euo pipefail
 
 usage() { echo "usage: $0 <project-id> <billing-account-id> <owner/repo>" >&2; exit 2; }
 [ $# -eq 3 ] || usage
+
+# Terraform must use the Cloud Shell credentials, which renew themselves. A token exported by hand
+# expires after an hour, in the middle of the cluster build, and leaves the state unsaved.
+if [ -n "${GOOGLE_OAUTH_ACCESS_TOKEN:-}" ]; then echo "unset GOOGLE_OAUTH_ACCESS_TOKEN first" >&2; exit 1; fi
+gcloud auth print-access-token >/dev/null || { echo "gcloud has no valid credentials: reload Cloud Shell and click Authorize" >&2; exit 1; }
 PROJECT="$1" BILLING="$2" REPO="$3"
 export CLOUDSDK_CORE_PROJECT="$PROJECT"
 
