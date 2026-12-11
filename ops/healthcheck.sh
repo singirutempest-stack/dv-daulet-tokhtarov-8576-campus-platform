@@ -8,7 +8,7 @@ usage() { echo "usage: $0 <base-url>   e.g. $0 http://34.0.0.1" >&2; exit 2; }
 BASE="${1%/}"
 
 for path in /healthz /readyz; do
-  code=$(curl -s -o /tmp/healthcheck.body -w '%{http_code}' --max-time 5 "$BASE$path" || echo 000)
+  code=$(curl -s -o /tmp/healthcheck.body -w '%{http_code}' --max-time 5 "$BASE$path" || true)
   echo "$(date -u +%FT%TZ) $path $code $(head -c 200 /tmp/healthcheck.body 2>/dev/null)"
   [ "$code" = 200 ] || { echo "UNHEALTHY: $BASE$path returned $code" >&2; exit 1; }
 done
