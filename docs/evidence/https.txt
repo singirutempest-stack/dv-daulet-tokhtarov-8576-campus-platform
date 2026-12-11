@@ -1,0 +1,17 @@
+# https  (2026-12-11T06:54:25Z)
+
+$ kubectl -n dv-daulet-tokhtarov-8576-prod get managedcertificate dv-daulet-tokhtarov-8576-app
+NAME                           AGE   STATUS
+dv-daulet-tokhtarov-8576-app   38m   Active
+
+$ curl -sS -o /dev/null -w 'https %{http_code} verify=%{ssl_verify_result}\n' https://136-81-55-58.sslip.io/healthz
+https 200 verify=0
+
+$ echo | openssl s_client -connect 136-81-55-58.sslip.io:443 -servername 136-81-55-58.sslip.io 2>/dev/null | openssl x509 -noout -subject -issuer -dates
+subject=CN = 136-81-55-58.sslip.io
+issuer=C = US, O = Google Trust Services, CN = WR3
+notBefore=Dec 11 05:22:31 2026 GMT
+notAfter=Jan 25 06:16:05 2027 GMT
+
+$ curl -s https://136-81-55-58.sslip.io/info
+{"app":"language-courses","owner":"Tokhtarov Daulet","version":"v1.0.3","git_sha":"817f0d6d3944e347bb3b95509bfe80d8eed730fe","hostname":"dv-daulet-tokhtarov-8576-app-866f8dfb78-jqlv5","db_engine":"postgresql","storage_backend":"gcs","analytics":false}
