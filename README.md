@@ -1,131 +1,211 @@
-# campus-app — final project template
+# Language courses platform (dv-daulet-tokhtarov-8576)
 
-> **CSS4003 DevOps 2 — Final Project template (Narxoz University).** Click **“Use this template”** to create your own public repo.
-> Assignment: [final-project.pdf](https://weeebdev-edu.github.io/css4003/pdfs/final-project.pdf) · Rubric: [final-project-rubric.pdf](https://weeebdev-edu.github.io/css4003/pdfs/final-project-rubric.pdf) · Report template: [final-project-report-template.pdf](https://weeebdev-edu.github.io/css4003/pdfs/final-project-report-template.pdf) · Free tier guide: [free-tier-guide.pdf](https://weeebdev-edu.github.io/css4003/pdfs/free-tier-guide.pdf)
+CSS4003 DevOps 2 final project by Tokhtarov Daulet. A small FastAPI catalogue of language courses (Spanish A1, German B2 and so on) running on GKE in Google Cloud, with everything a team needs to operate it: Terraform, a private network, a self-hosted PostgreSQL with roles and backups, secrets from Secret Manager, CI security gates, CD with approvals, Prometheus alerts and Loki logs.
 
+The app comes from the course template (`campus-app`). I changed it only a little: the theme name, a `language` field on courses and a switch for the symbol rule of the password policy. The rest of the repo is the platform around it.
 
-A small, production-shaped web service that you **deploy and operate** for your
-final project. The app is done for you, already observable and configurable.
-Your job is everything around it: infrastructure, containers, orchestration,
-CI/CD, secrets, monitoring, logging, security and the database.
+- Report: [REPORT.md](REPORT.md)
+- Decisions: [docs/adr](docs/adr)
+- Changes: [CHANGELOG.md](CHANGELOG.md)
+- Demo: shown live at the defence (`ops/up.sh` rebuilds the whole platform in about 25 minutes)
+- Live URL: `http://<ingress-ip>/` while the platform is up (`kubectl -n dv-daulet-tokhtarov-8576-prod get ingress`)
 
-Click **Use this template** to create your own repository (public, so it works
-as a portfolio). Read your course's final-project assignment for the exact
-requirements and your personal variant.
+## Variant
 
-## What the app does
+| Field | Value | Where it is applied |
+|---|---|---|
+| theme | Language courses | `APP_NAME=language-courses` in [k8s/base/kustomization.yaml](k8s/base/kustomization.yaml), `language` field in [app/db.py](app/db.py) |
+| resource_prefix | `dv-daulet-tokhtarov-8576` | `var.prefix` in [infra/variables.tf](infra/variables.tf), `namePrefix` in the overlays, namespaces, Helm releases |
+| vpc_cidr | `10.197.0.0/16` | [infra/network.tf](infra/network.tf) (subnets, pod and service ranges are cut from it) |
+| db_engine | postgresql | [k8s/base/postgres/statefulset.yaml](k8s/base/postgres/statefulset.yaml) (PostgreSQL 18, self-hosted) |
+| clickhouse_required | no | ClickHouse is not deployed |
+| cluster | managed-k8s-if-credits | GKE Standard, zonal, 2 nodes: [infra/gke.tf](infra/gke.tf) |
+| logging_stack | loki-alloy | [monitoring/loki-values.yaml](monitoring/loki-values.yaml), [monitoring/alloy-config.alloy](monitoring/alloy-config.alloy) |
+| password_min_length | 15 | `passwordcheck.min_password_length=15` in the StatefulSet, `PASSWORD_MIN_LENGTH=15` in the app and in CI |
+| password_require_symbol | no | `PASSWORD_REQUIRE_SYMBOL=false`, [ops/check-password-policy.sh](ops/check-password-policy.sh) |
+| hpa_cpu_target | 70 % | [k8s/overlays/prod/hpa.yaml](k8s/overlays/prod/hpa.yaml) |
+| alert_error_rate_pct | 2 % | `LanguageCoursesHighErrorRate` in [monitoring/alerts.yaml](monitoring/alerts.yaml) |
+| alert_p95_ms | 800 ms | `LanguageCoursesHighLatencyP95` in [monitoring/alerts.yaml](monitoring/alerts.yaml) |
+| backup_cron_utc | `27 2 * * *` | [k8s/overlays/prod/backup-cronjob.yaml](k8s/overlays/prod/backup-cronjob.yaml) with `timeZone: Etc/UTC` |
+| backup_retention_days | 14 | lifecycle rule on the backup bucket in [infra/registry-storage-secrets.tf](infra/registry-storage-secrets.tf) |
 
-- Stores **items** (title, description) in a relational database:
-  **PostgreSQL** or **MySQL**.
-- Stores **attachments** in object storage: a local folder, **Amazon S3** or
-  **Google Cloud Storage**.
-- Optionally records every write as an event in **ClickHouse** (analytics).
-- Exposes **health checks**, **Prometheus metrics** and **JSON logs**.
-- Has a **password policy checker** you can use in your security checks.
+## Architecture
 
-## Run it locally (5 minutes)
-
-You need Docker with Compose.
-
-```bash
-cp .env.example .env            # edit the values; never commit .env
-docker compose up --build       # app + PostgreSQL
-curl localhost:8000/readyz      # {"ready":true,...}
-curl -X POST localhost:8000/api/items -H 'content-type: application/json' -d '{"title":"hello"}'
+```mermaid
+flowchart LR
+  user([User]) -->|HTTP 80| lb[GKE Ingress<br/>external HTTP LB]
+  subgraph gcp[GCP project, region us-central1]
+    subgraph vpc[VPC dv-daulet-tokhtarov-8576-vpc 10.197.0.0/16]
+      subgraph pub[public subnet 10.197.0.0/24]
+        ops[ops VM e2-micro<br/>healthcheck timer]
+      end
+      subgraph priv[private subnet 10.197.16.0/20, nodes without public IPs]
+        subgraph prod[ns -prod]
+          app1[app pod] & app2[app pod] --> pg[(PostgreSQL 18<br/>StatefulSet + PVC)]
+          cron[backup CronJob 27 2 * * *]
+        end
+        subgraph stg[ns -staging]
+          sapp[app pod] --> spg[(PostgreSQL)]
+        end
+        subgraph mon[ns -mon]
+          prom[Prometheus + Alertmanager] --- graf[Grafana]
+          loki[Loki] --- alloy[Alloy]
+        end
+        eso[External Secrets]
+      end
+      nat[Cloud NAT] 
+    end
+    sm[(Secret Manager)] --> eso
+    ar[(Artifact Registry)]
+    gcsb[(bucket -backups<br/>14 day lifecycle)]
+    gcsf[(bucket -files)]
+  end
+  lb --> app1 & app2
+  cron -->|pg_dump| gcsb
+  app1 -.attachments.-> gcsf
+  gh[GitHub Actions] -->|WIF, no keys| ar
+  gh -->|deploy via DNS endpoint, IAM| prod & stg
+  priv --> nat
 ```
 
-Other local setups:
+Only the load balancer is public. The GKE nodes have no public IPs and reach the internet through Cloud NAT. PostgreSQL has a ClusterIP Service and a NetworkPolicy, so it is not reachable from outside the cluster or even from other namespaces except monitoring. The control plane has an IP endpoint open only to my IP and a DNS endpoint that requires Google IAM. Pods get cloud access through Workload Identity and GitHub Actions through Workload Identity Federation, so there are no service account keys anywhere.
 
-```bash
-# MySQL instead of PostgreSQL: switch DB_URL in .env to the mysql line, then
-docker compose --profile mysql up --build
-# ClickHouse analytics: uncomment CLICKHOUSE_URL in .env, then
-docker compose --profile clickhouse up --build
-# Prometheus (:9090) + Grafana (:3000, admin / GRAFANA_ADMIN_PASSWORD) with a ready dashboard
-docker compose --profile monitoring up --build
-# Port already taken on your machine? APP_PORT=8080 GRAFANA_PORT=3300 docker compose ...
+## Repository layout
+
+```
+app/                 FastAPI service from the template (small variant changes)
+tests/               pytest, runs on SQLite
+infra/               Terraform: VPC, NAT, firewall, GKE, Artifact Registry, buckets, secrets, IAM, WIF, ops VM
+k8s/base/            app Deployment, Service, PostgreSQL StatefulSet + init roles, ExternalSecrets, NetworkPolicy, ServiceMonitors
+k8s/overlays/        staging (CD on main) and prod (Ingress, HPA, PDB, backup CronJob)
+k8s/platform/        namespaces, CI RBAC, External Secrets store
+monitoring/          kube-prometheus-stack, Loki, Alloy values, alert rules, Grafana dashboard JSON
+ops/                 backup, restore, healthcheck, secret init and rotation, platform install, password policy check
+docs/adr/            architecture decisions
+.github/workflows/   ci.yml (tests + security gates), cd.yml (deploy, release, rollback)
 ```
 
-Run the tests and the linter without Docker:
+## Deploy from zero
+
+You need `gcloud`, `terraform` 1.6+, `kubectl`, `helm` and a GCP project with billing (the $300 trial is enough).
+
+All steps below are also one script: `ops/up.sh <project-id> <billing-account-id> <owner/repo>` (run in Cloud Shell).
+
+1. Project, budget and state bucket (once):
+
+   ```bash
+   export PROJECT=dv-daulet-tokhtarov-8576-final
+   gcloud projects create $PROJECT && gcloud config set project $PROJECT
+   gcloud billing projects link $PROJECT --billing-account=<billing-account-id>
+   # Billing > Budgets & alerts: budget with alerts at 50 / 90 / 100 %
+   gcloud storage buckets create gs://$PROJECT-tfstate --location=us-central1 --uniform-bucket-level-access --public-access-prevention
+   ```
+
+2. Infrastructure (about 15 minutes, GKE takes most of it):
+
+   ```bash
+   cd infra
+   cp terraform.tfvars.example terraform.tfvars   # project_id, admin_cidr (your IP/32), github_repo
+   terraform init -backend-config="bucket=$PROJECT-tfstate"
+   terraform apply
+   terraform plan   # must say "No changes"
+   cd ..
+   ```
+
+3. Secret values (never in git or in Terraform state):
+
+   ```bash
+   ops/init-secrets.sh $PROJECT
+   ```
+
+4. Cluster platform: namespaces, CI RBAC, External Secrets, Prometheus, Grafana, Loki, Alloy:
+
+   ```bash
+   ops/install-platform.sh $PROJECT
+   ```
+
+5. GitHub: repository variables `GCP_PROJECT_ID`, `GCP_WIF_PROVIDER`, `GCP_CI_SA` (from `terraform output`), environments `staging` and `production` (production with a required reviewer), branch protection on `main`.
+
+6. Deploy: merge to `main` deploys to staging; push a tag `vX.Y.Z` and approve the `production` job to deploy to prod.
+
+7. Point the ops VM at the app: `gcloud compute instances add-metadata dv-daulet-tokhtarov-8576-ops --zone us-central1-a --metadata app-url=http://<ingress-ip>`
+
+## Rollback
+
+One workflow run redeploys any earlier image:
 
 ```bash
+gh workflow run cd.yml -f environment=production -f tag=v1.0.0
+```
+
+Fast path from a laptop, back to the previous ReplicaSet:
+
+```bash
+kubectl -n dv-daulet-tokhtarov-8576-prod rollout undo deployment/dv-daulet-tokhtarov-8576-app
+kubectl -n dv-daulet-tokhtarov-8576-prod rollout status deployment/dv-daulet-tokhtarov-8576-app
+```
+
+## Operations
+
+```bash
+NS=dv-daulet-tokhtarov-8576-prod
+ops/backup.sh  $NS dv-daulet-tokhtarov-8576-backups            # same script the CronJob runs
+ops/restore.sh $NS dv-daulet-tokhtarov-8576-backups            # latest dump, or pass gs://... explicitly
+ops/rotate-db-password.sh $NS $PROJECT                         # app_rw: DB -> Secret Manager -> ESO -> pods
+ops/healthcheck.sh http://<ingress-ip>
+kubectl -n $NS create job --from=cronjob/dv-daulet-tokhtarov-8576-backup backup-now   # run the CronJob now
+```
+
+Grafana: `kubectl -n dv-daulet-tokhtarov-8576-mon port-forward svc/dv-daulet-tokhtarov-8576-grafana 3000:80`, then <http://localhost:3000> (user `admin`, password in Secret Manager `dv-daulet-tokhtarov-8576-grafana-admin-password`). Dashboard "Language courses (dv-daulet-tokhtarov-8576)".
+Prometheus: `port-forward svc/dv-daulet-tokhtarov-8576-prometheus 9090`. Alertmanager: `port-forward svc/dv-daulet-tokhtarov-8576-alertmanager 9093`.
+
+Follow one request through the logs (Grafana > Explore > Loki):
+
+```
+{namespace="dv-daulet-tokhtarov-8576-prod", app="app"} | json | request_id="<id from the x-request-id response header>"
+```
+
+## Troubleshooting: the app is down
+
+```bash
+ops/healthcheck.sh http://<ingress-ip>                       # which probe fails: /healthz or /readyz
+kubectl -n $NS get pods -o wide                              # CrashLoopBackOff, Pending, not Ready?
+kubectl -n $NS describe pod <pod>                            # events: image pull, probes, OOMKilled, scheduling
+kubectl -n $NS logs deploy/dv-daulet-tokhtarov-8576-app --tail=50      # CONFIG ERROR, DB errors
+kubectl -n $NS logs deploy/dv-daulet-tokhtarov-8576-app --previous     # logs of the crashed container
+kubectl -n $NS get externalsecret                            # SecretSynced? if not, secret values are missing
+kubectl -n $NS exec dv-daulet-tokhtarov-8576-postgres-0 -c postgres -- pg_isready -U postgres -d campus
+kubectl -n $NS exec deploy/dv-daulet-tokhtarov-8576-app -- python -c "import socket; socket.create_connection(('dv-daulet-tokhtarov-8576-postgres', 5432), 3); print('db port open')"
+kubectl -n $NS get ingress,endpointslices                    # does the load balancer have healthy backends?
+kubectl get events -A --sort-by=.lastTimestamp | tail -20
+# ops VM (no SSH keys, IAP only):
+gcloud compute ssh dv-daulet-tokhtarov-8576-ops --zone us-central1-a --tunnel-through-iap -- \
+  'journalctl -u healthcheck --since "1 hour ago"; ss -tnp; curl -sv http://<ingress-ip>/healthz'
+```
+
+## CI/CD
+
+- `ci.yml` on every PR and on main: ruff + pytest, password policy against the running app, pip-audit, gitleaks over the whole history, Trivy config scan (Terraform, manifests, Dockerfile), Docker build + Trivy image scan. Each job is a required check, so a failing gate blocks the merge. Accepted findings are in [.trivyignore](.trivyignore) with reasons.
+- `cd.yml`: main builds `language-courses:<sha>`, pushes it to Artifact Registry and deploys staging. A `v*` tag adds the semver tag to the same image and deploys prod after approval in the `production` environment. A manual run redeploys any existing tag (rollback). The image tag `latest` is never used.
+
+## Local development
+
+```bash
+cp .env.example .env
+docker compose up --build        # app + PostgreSQL on :8000
 make venv && make test && make lint
 ```
 
-## Configuration (environment variables)
+## Cost and teardown
 
-Every setting is an environment variable. **Any secret can instead be read from
-a file**: set `NAME_FILE=/path/to/file` (this is how Kubernetes and Docker
-secrets are mounted).
+Estimate for us-central1 (confirm in the Google Cloud Pricing Calculator, the link goes into the report): 2 x e2-medium Spot nodes about $15/month, HTTP load balancer about $18, Cloud NAT about $3, disks about $5, the ops VM external IP about $4. The GKE management fee for one zonal cluster is covered by the free tier credit and the e2-micro ops VM is Always Free. Total about $45/month, about $1.50 a day. I keep the platform up only while I record evidence and destroy it afterwards.
 
-| Variable | Required | Example / default | Meaning |
-|---|---|---|---|
-| `SECRET_KEY` | **yes** | 48 random chars | App secret. The app refuses to start if it's missing or shorter than 32 characters. |
-| `DB_URL` | **yes** | `postgresql+psycopg://app_rw:${DB_PASSWORD}@db:5432/campus` | Database. Use `mysql+pymysql://...` for MySQL. |
-| `DB_PASSWORD` | if `DB_URL` has `${DB_PASSWORD}` | from your secret manager | Filled into `DB_URL` and URL-encoded by the app. |
-| `CLICKHOUSE_URL` | no | `clickhouse://analytics:PW@clickhouse:8123/campus` | Enables the ClickHouse events table. |
-| `STORAGE_BACKEND` | no | `local` · `s3` · `gcs` | Where attachments go. |
-| `BUCKET` | for s3/gcs | `ivanov-230103-files` | Bucket name (or a folder for `local`). |
-| `APP_NAME` | no | `campus-app` | Shown on the home page. |
-| `APP_OWNER` | no | `Ivanov Ivan (230103001)` | **Put your name and ID here.** Shown on `/` and `/info`. |
-| `APP_VERSION`, `GIT_SHA` | no | set by your CI | Shown on `/info`; useful to prove which release is running. |
-| `LOG_LEVEL`, `LOG_FORMAT` | no | `INFO`, `json` | Logging. Keep JSON in production. |
-| `PASSWORD_MIN_LENGTH` | no | `12` | Used by the password checker. |
+Teardown:
 
-Cloud credentials are **not** configured here. boto3 (AWS) and
-google-cloud-storage (GCP) use their default credential chains: an instance
-role or service account in the cloud, `AWS_ENDPOINT_URL` for local emulators.
-Never put access keys in the image, the repo or `.env` files you commit.
-
-## Endpoints
-
-| Method & path | What it does |
-|---|---|
-| `GET /` | HTML page with app name, owner, version and the host that served it |
-| `GET /info` | JSON: version, git sha, hostname, db engine, storage backend |
-| `GET /healthz` | Liveness: the process is up (no dependencies checked) |
-| `GET /readyz` | Readiness: database and storage reachable, else **503** |
-| `GET /metrics` | Prometheus: `http_requests_total`, `http_request_duration_seconds`, `items_total`, `db_up` |
-| `GET/POST /api/items` | List (with `limit`, `offset`) / create items |
-| `GET/PUT/DELETE /api/items/{id}` | Read / update / delete one item |
-| `POST/GET /api/items/{id}/attachment` | Upload / download a file (multipart field `file`, max 10 MB) |
-| `POST /api/admin/check-password` | `{"password": "..."}` → which policy rules pass |
-
-Interactive API docs: `http://localhost:8000/docs`.
-
-## What's in the repo
-
+```bash
+# namespaces first: this deletes the Ingress (load balancer) and the PVCs (disks) that GKE created outside Terraform
+kubectl delete namespace dv-daulet-tokhtarov-8576-prod dv-daulet-tokhtarov-8576-staging dv-daulet-tokhtarov-8576-mon
+cd infra && terraform destroy
+gcloud compute disks list --filter="name~pvc"                    # must be empty
+gcloud compute forwarding-rules list                             # must be empty
 ```
-app/                 the service (FastAPI, SQLAlchemy, prometheus-client)
-app/sql/             EXAMPLE least-privilege roles for PostgreSQL / MySQL, ClickHouse DDL
-tests/               pytest suite (uses SQLite, no services needed)
-Dockerfile           multi-stage, non-root, with HEALTHCHECK
-compose.yaml         LOCAL development only
-deploy/local/        Prometheus + Grafana config for the local monitoring profile
-.github/workflows/   ci.yml: lint + tests only
-```
-
-## What is deliberately left for you
-
-The template stops at "runs on my laptop". Your project adds, depending on your
-course and variant:
-
-- **Infrastructure as code** (Terraform) for your cloud: AWS **or** GCP.
-- **Networking**: your own VPC, subnets and firewall rules; the database is
-  never reachable from the internet.
-- **Orchestration**: Kubernetes manifests or a Helm chart (Deployment,
-  Service, Ingress, probes using `/healthz` and `/readyz`, resource limits,
-  autoscaling), or the platform your variant requires.
-- **Database**: your own PostgreSQL / MySQL (and ClickHouse if your variant
-  has it) with separate roles (`admin`, `app_rw`, `app_ro`), a password policy
-  and backups. Start from `app/sql/`, then harden it.
-- **Secrets**: a cloud secret manager (AWS Secrets Manager / SSM Parameter
-  Store, or GCP Secret Manager), delivered to the app as env vars or files.
-- **CI/CD**: extend `ci.yml` with image build, security checks (secret scan,
-  image scan, dependency audit, password policy), push to a registry, deploy
-  and rollback.
-- **Monitoring and logging**: scrape `/metrics`, dashboards, alert rules,
-  central collection of the JSON logs.
-
-Keep the app code mostly as it is: you're graded on how you build, ship, secure
-and run it, not on new features.

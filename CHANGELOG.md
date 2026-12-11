@@ -2,6 +2,12 @@
 
 All notable changes to this project. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [SemVer](https://semver.org/).
 
+## [1.0.0]
+
+### Added
+- README with the variant table, architecture diagram, deploy from zero, rollback and troubleshooting.
+- ADRs 0001-0005 (GKE, logging, secrets, backups, CI/CD) and the project report.
+
 ## [0.2.0]
 
 ### Added
