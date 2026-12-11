@@ -3,13 +3,18 @@
 FROM python:3.12-slim AS build
 WORKDIR /build
 RUN python -m venv /venv
-COPY requirements.txt .
-RUN /venv/bin/pip install --no-cache-dir -r requirements.txt
+COPY requirements.txt requirements-optional.txt ./
+ARG WITH_OPTIONAL=0
+RUN /venv/bin/pip install --no-cache-dir -r requirements.txt \
+ && if [ "$WITH_OPTIONAL" = "1" ]; then /venv/bin/pip install --no-cache-dir -r requirements-optional.txt; fi \
+ && /venv/bin/pip uninstall -y pip \
+ && find /venv -type d -name __pycache__ -prune -exec rm -rf {} +
 
 # --- runtime stage: only the venv + the app, running as non-root ---
 FROM python:3.12-slim
 # pick up Debian security fixes newer than the base image (keeps Trivy green)
-RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+ && apt-get clean && rm -rf /var/lib/apt/lists/* /var/cache/apt/* /usr/share/doc/* /usr/share/man/*
 ENV PATH="/venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1

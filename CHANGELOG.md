@@ -2,6 +2,12 @@
 
 All notable changes to this project. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [SemVer](https://semver.org/).
 
+## [1.0.4]
+
+### Changed
+- Container image shrunk from 487 MB to 337 MB: pip and bytecode removed from the venv, apt leftovers cleaned, and the backends this variant does not use (MySQL, ClickHouse, S3) moved to `requirements-optional.txt` (`--build-arg WITH_OPTIONAL=1` brings them back) (#43).
+- `iac` CI job also runs `terraform fmt -check` and `terraform validate` (#41).
+
 ## [1.0.3]
 
 ### Added
