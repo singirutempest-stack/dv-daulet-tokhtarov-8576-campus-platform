@@ -140,7 +140,11 @@ rollout() {
   run kubectl -n "$NS" rollout history "$APP"
   # traffic through the load balancer for the whole restart and undo, plus the 25 s preStop of the last old pods
   rm -f /tmp/rollout-stop
-  ( while [ ! -f /tmp/rollout-stop ]; do curl -s -o /dev/null -w '%{http_code}\n' --max-time 3 "$URL/api/items"; sleep 0.3; done ) > /tmp/rollout-codes.txt &
+  # curl exits non-zero on a timeout; without "|| true" set -e ended the loop at the first one
+  ( while [ ! -f /tmp/rollout-stop ]; do
+      curl -s -o /dev/null -w "%{http_code} %{time_total} $(date -u +%T)\n" --max-time 3 "$URL/api/items" || true
+      sleep 0.3
+    done ) > /tmp/rollout-codes.txt &
   local loop=$!
   run kubectl -n "$NS" rollout restart "$APP"
   run kubectl -n "$NS" rollout status "$APP" --timeout=300s
@@ -148,7 +152,8 @@ rollout() {
   run kubectl -n "$NS" rollout status "$APP" --timeout=300s
   sleep 40
   touch /tmp/rollout-stop; wait "$loop"
-  run "sort /tmp/rollout-codes.txt | uniq -c"
+  run "awk '{print \$1}' /tmp/rollout-codes.txt | sort | uniq -c"
+  run "sort -k2 -n /tmp/rollout-codes.txt | tail -3"
   run kubectl -n "$NS" rollout history "$APP"
   run curl -s "$URL/info"
 }
