@@ -11,8 +11,11 @@ POD="${PG_POD:-dv-daulet-tokhtarov-8576-postgres-0}"
 DB="${PG_DB:-campus}"
 OBJ="gs://$BUCKET/postgres/$DB-$(date -u +%Y%m%dT%H%M%SZ).dump"
 
-# pipefail makes a pg_dump error fail the whole pipeline
-kubectl -n "$NS" exec "$POD" -c postgres -- pg_dump -U postgres -Fc "$DB" | gcloud storage cp - "$OBJ"
-size=$(gcloud storage ls -l "$OBJ" | awk 'NR==1 {print $1}')
-[ "${size:-0}" -gt 0 ] || { echo "backup is empty: $OBJ" >&2; exit 1; }
-echo "backup ok: $OBJ ($size bytes)"
+# dump to a local file first: a failed or empty dump never reaches the bucket,
+# so restore.sh (which takes the newest object) cannot pick a broken one
+TMP=$(mktemp)
+trap 'rm -f "$TMP"' EXIT
+kubectl -n "$NS" exec "$POD" -c postgres -- pg_dump -U postgres -Fc "$DB" > "$TMP"
+[ -s "$TMP" ] || { echo "pg_dump produced an empty file, nothing uploaded" >&2; exit 1; }
+gcloud storage cp "$TMP" "$OBJ"
+echo "backup ok: $OBJ ($(stat -c %s "$TMP") bytes)"
