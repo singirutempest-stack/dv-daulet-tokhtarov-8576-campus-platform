@@ -87,6 +87,16 @@ jobs:
       # Terraform, Kubernetes manifests, Helm values and the Dockerfile.
       # Accepted exceptions live in .trivyignore with a reason for each.
       - run: trivy config --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore .
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.9.8
+          terraform_wrapper: false
+      - name: Terraform fmt and validate
+        working-directory: infra
+        run: |
+          terraform fmt -check -recursive -diff
+          terraform init -backend=false -input=false
+          terraform validate
 
   image:
     runs-on: ubuntu-latest
