@@ -22,7 +22,7 @@ prometheus:
     ruleSelectorNilUsesHelmValues: false
     retention: 7d
     resources:
-      requests: { cpu: 100m, memory: 400Mi }
+      requests: { cpu: 50m, memory: 400Mi }
     storageSpec:
       volumeClaimTemplate:
         spec:

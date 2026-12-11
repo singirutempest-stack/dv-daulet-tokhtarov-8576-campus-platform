@@ -8,6 +8,13 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 - README with the variant table, architecture diagram, deploy from zero, rollback and troubleshooting.
 - ADRs 0001-0005 (GKE, logging, secrets, backups, CI/CD) and the project report.
 
+### Fixed
+- `terraform apply` from zero: Workload Identity IAM bindings now wait for the GKE cluster (the `svc.id.goog` pool exists only after it) (#20).
+- Staging PostgreSQL stayed Pending with "Insufficient cpu": the node pool runs 3 e2-medium Spot nodes (#22).
+- `ops/up.sh` deletes the auto-created `default` VPC, whose rules opened SSH and RDP to 0.0.0.0/0 (#24).
+- CPU requests lowered to measured usage so both environments and monitoring fit the nodes (#27).
+- `requests` pinned to 2.33.0 after pip-audit blocked 2.31.0 (#25).
+
 ## [0.2.0]
 
 ### Added

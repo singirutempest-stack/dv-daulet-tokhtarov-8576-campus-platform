@@ -7,4 +7,4 @@ controller:
   replicas: 1
 alloy:
   resources:
-    requests: { cpu: 50m, memory: 128Mi }
+    requests: { cpu: 20m, memory: 128Mi }
