@@ -4,9 +4,9 @@
 |---|---|
 | Student | Tokhtarov Daulet, `<student ID>` |
 | Repository | https://github.com/singirutempest-stack/dv-daulet-tokhtarov-8576-campus-platform |
-| Final release | `v1.0.2` (tags `v0.1.0`, `v0.2.0`, `v1.0.0`, `v1.0.1`, `v1.0.2`) |
+| Final release | `v1.0.3` (tags `v0.1.0`, `v0.2.0`, `v1.0.0`, `v1.0.1`, `v1.0.2`, `v1.0.3`) |
 | Track | GCP, free trial credit |
-| Demo | live at the defence. `ops/up.sh` rebuilds the whole platform from an empty project in about 25 minutes, so the cluster does not have to run between sessions |
+| Demo | live at the defence: https://136-81-55-58.sslip.io (static IP `136.81.55.58`, Google-managed certificate). Between sessions `ops/teardown.sh` stops everything that costs money and `ops/up.sh` brings it back in about 25 minutes |
 | Evidence | command output in [docs/evidence/](docs/evidence/) (`ops/evidence.sh` wrote it on 2026-12-11 against the running platform), screenshots in [docs/evidence/screenshots/](docs/evidence/screenshots/) |
 
 Every section below names the files that implement it and shows a short part of the real output. The full output of each command is in the `docs/evidence/<section>.txt` file named next to it.
@@ -36,7 +36,7 @@ Every section below names the files that implement it and shows a short part of 
 
 The source of this diagram is the Mermaid chart in [README.md](README.md#architecture).
 
-Users reach the app only through the GKE Ingress, which is an external HTTP load balancer (IP `136.81.55.58` during the evidence run). The app pods, PostgreSQL and the monitoring stack run on three GKE nodes in the private subnet `10.197.16.0/20`. The nodes have no public IPs and go out through Cloud NAT. The only VM with a public IP is the e2-micro ops VM in `10.197.0.0/24`; its firewall lets in nothing except SSH from Google IAP. Secrets come from Secret Manager through External Secrets, images from Artifact Registry, and backups go to a Cloud Storage bucket that deletes objects after 14 days. GitHub Actions builds and deploys with Workload Identity Federation, and pods use Workload Identity, so there is no service account key anywhere.
+Users reach the app only through the GKE Ingress, an external HTTP(S) load balancer on the reserved global IP `136.81.55.58` with a Google-managed certificate for `136-81-55-58.sslip.io`. The app pods, PostgreSQL and the monitoring stack run on three GKE nodes in the private subnet `10.197.16.0/20`. The nodes have no public IPs and go out through Cloud NAT. The only VM with a public IP is the e2-micro ops VM in `10.197.0.0/24`; its firewall lets in nothing except SSH from Google IAP. Secrets come from Secret Manager through External Secrets, images from Artifact Registry, and backups go to a Cloud Storage bucket that deletes objects after 14 days. GitHub Actions builds and deploys with Workload Identity Federation, and pods use Workload Identity, so there is no service account key anywhere.
 
 Staging and prod are two namespaces in the same cluster, built from one Kustomize base with two overlays. Only prod has the Ingress, the HPA, the PodDisruptionBudget and the backup CronJob.
 
@@ -117,6 +117,12 @@ Firewall rules:
 | k8s-fw-l7-... (made by the Ingress) | 130.211.0.0/22, 35.191.0.0/16 | tcp/8000 | Google load balancer and health checks to the pods |
 
 ![Firewall rules](docs/evidence/screenshots/04b-firewall-rules.jpg)
+
+**HTTPS** (evidence: `https.txt`). A managed certificate needs a DNS name that points at the load balancer. I did not buy a domain: sslip.io answers `136-81-55-58.sslip.io` with `136.81.55.58`. Terraform reserves the IP ([infra/ingress-ip.tf](infra/ingress-ip.tf)) and exports the host, `ops/up.sh` stores it as the GitHub variable `APP_HOST`, and the deploy job writes it into the `ManagedCertificate` ([k8s/overlays/prod/managed-cert.yaml](k8s/overlays/prod/managed-cert.yaml)).
+
+HTTPS_EVIDENCE
+
+Plain HTTP stays open on purpose. After every rebuild Google needs 15 to 60 minutes to issue the certificate, and a redirect to HTTPS would make the app unreachable for that time.
 
 GCP creates a `default` network with SSH and RDP open to 0.0.0.0/0 in every new project. Nothing of mine used it, but it was still an open door, so `ops/up.sh` deletes it (PR #24).
 
@@ -215,7 +221,9 @@ $ sort /tmp/drain-codes.txt | uniq -c
      60 200
 ```
 
-**Rolling update and rollback.** Evidence: `rollout.txt`, `cd_release_rollback.txt`. During `kubectl rollout restart` and `kubectl rollout undo` one of 14 calls in that short window timed out (`000`), the rest were 200. A longer test, a `curl` every 0.3 s through the password rotation restart and the whole `v1.0.1` production deploy, gave 1482 × `200` and 1 × `000` (a 3 s client timeout, no 5xx). The single timeout is probably a request that reached a pod the load balancer had not removed yet; a longer `preStop` would be the next thing to try.
+**Rolling update and rollback.** The first test (evidence: `cd_release_rollback.txt`) was not clean: a `curl` every 0.3 s through a password rotation restart and the whole `v1.0.1` production deploy gave 1482 × `200` and 1 × `000`, a request that hit a pod the load balancer had not dropped yet. In `v1.0.3` the pod sleeps 25 s in `preStop` instead of 10 (grace period 45 s), and a `BackendConfig` gives the load balancer 30 s of connection draining and a fast `/readyz` health check ([k8s/overlays/prod/backend-config.yaml](k8s/overlays/prod/backend-config.yaml)). The same test after the change, through `rollout restart` and `rollout undo` (evidence: `rollout.txt`):
+
+ROLLOUT_EVIDENCE
 
 Rollback through the pipeline (section 12) put `v1.0.0` back:
 
@@ -267,7 +275,7 @@ The same policy in the app (`/api/admin/check-password`), and in CI as the `pass
 "LanguageCourses2026" -> {"ok":true, "min_length":15, "require_symbol":false}
 ```
 
-**Backups.** The CronJob runs `ops/backup.sh` at `27 2 * * *` UTC: `pg_dump -Fc` through `kubectl exec`, written to a temporary file, uploaded to `gs://dv-daulet-tokhtarov-8576-backups/postgres/` only if the dump is not empty. The pod gets bucket access through Workload Identity, and its Role can exec only into the PostgreSQL pod. The bucket deletes objects after 14 days. Evidence: `backup.txt`.
+**Backups.** The CronJob runs `ops/backup.sh` at `27 2 * * *` UTC: `pg_dump -Fc` through `kubectl exec`, written to a temporary file, uploaded to `gs://dv-daulet-tokhtarov-8576-backups/postgres/` only if the dump is not empty. The pod gets bucket access through Workload Identity, and its Role can exec only into the PostgreSQL pod. The bucket deletes objects after 14 days. Evidence: `backup.txt`. I could not wait for a night run at 02:27 UTC before the defence, so the proof below is a Job created from the same CronJob template, which runs exactly what the schedule would run.
 
 ```text
 $ kubectl -n dv-daulet-tokhtarov-8576-prod get cronjob dv-daulet-tokhtarov-8576-backup -o jsonpath='{.spec.schedule} {.spec.timeZone}'
@@ -429,6 +437,7 @@ Runs to look at:
 | tag v1.0.0, approved, deployed to prod | [48698835698](https://github.com/singirutempest-stack/dv-daulet-tokhtarov-8576-campus-platform/actions/runs/48698835698) |
 | tag v1.0.1, approved, deployed to prod | [48703252052](https://github.com/singirutempest-stack/dv-daulet-tokhtarov-8576-campus-platform/actions/runs/48703252052) |
 | rollback to v1.0.0 with `workflow_dispatch` | [48704813327](https://github.com/singirutempest-stack/dv-daulet-tokhtarov-8576-campus-platform/actions/runs/48704813327) |
+| tag v1.0.3 (HTTPS), approved, deployed to prod; the first try failed on RBAC, see section 16 | [48726564350](https://github.com/singirutempest-stack/dv-daulet-tokhtarov-8576-campus-platform/actions/runs/48726564350) |
 | tag v1.0.2, approved, deployed to prod | [48706268761](https://github.com/singirutempest-stack/dv-daulet-tokhtarov-8576-campus-platform/actions/runs/48706268761) |
 
 Cloud access from CI is Workload Identity Federation (`google-github-actions/auth` with `workload_identity_provider`). The provider accepts only tokens where `assertion.repository == 'singirutempest-stack/dv-daulet-tokhtarov-8576-campus-platform'`. GitHub has no cloud keys, only three repository variables: `GCP_PROJECT_ID`, `GCP_WIF_PROVIDER`, `GCP_CI_SA`. CI reaches the private cluster through the GKE DNS endpoint, which checks Google IAM.
@@ -468,7 +477,7 @@ Listed 0 items.
 
 The first attempt deleted all four namespaces at once. The External Secrets controller disappeared first, so nobody removed the finalizers on the ExternalSecrets and the other namespaces hung in `Terminating`. I deleted the stale ESO webhook, cleared the finalizers by hand, and changed the script to delete the ESO namespace last.
 
-The VPC, service accounts, the Workload Identity pool, the registry with its images, the buckets and the secrets stay. They cost cents a month, and a deleted Workload Identity pool keeps its ID reserved for 30 days, so destroying it would block the next `terraform apply` with the same names. Before the defence: `ops/up.sh` brings the rest back, and `gh workflow run cd.yml -f environment=production -f tag=v1.0.2` deploys the release (if the registry is ever empty, that run rebuilds the image from the tag first, PR #35).
+The VPC, service accounts, the Workload Identity pool, the registry with its images, the buckets and the secrets stay. They cost cents a month, and a deleted Workload Identity pool keeps its ID reserved for 30 days, so destroying it would block the next `terraform apply` with the same names. **Rebuild after the teardown.** I ran `ops/up.sh` on the same project to check that the platform comes back. The first run failed: I had exported an access token by hand, it expired while the cluster was being created, Terraform got `401` and could not save its state, and the cluster came back tainted. I pushed the saved `errored.tfstate`, released my own stale lock, and the second run replaced the cluster and finished with `UP-OK`. `up.sh` now refuses a hand-exported token and checks the Cloud Shell credentials first. Then `main` deployed to staging and `v1.0.3` to prod.
 
 ## 14. Decisions (ADRs)
 
@@ -482,7 +491,7 @@ The VPC, service accounts, the Workload Identity pool, the registry with its ima
 
 ## 15. Cost and teardown
 
-Estimate for us-central1 if it ran all month: 3 × e2-medium Spot about $22, HTTP load balancer about $18, Cloud NAT about $3, disks about $5, ops VM public IP about $4. The management fee of one zonal cluster and the e2-micro VM are covered by the free tier. That is about $52 a month, or $1.70 a day. The platform ran only while I built it and collected evidence (about 5 hours), and the budget alert was set at $30. After the teardown in section 13 nothing billable is left running.
+Estimate for us-central1 if it ran all month: 3 × e2-medium Spot about $22, HTTP load balancer about $18, Cloud NAT about $3, disks about $5, ops VM public IP about $4. The management fee of one zonal cluster and the e2-micro VM are covered by the free tier. That is about $52 a month, or $1.70 a day. The platform ran only while I built it and collected evidence (about 5 hours), and the budget alert was set at $30. After the teardown in section 13 nothing billable was left running; I brought the platform back for the defence and keep it up only until then.
 
 ## 16. Problems I hit and what I changed
 
@@ -498,7 +507,11 @@ Most of the fix PRs came from running the real platform, not from the first desi
 | Backup image had no curl either | the manual run after v1.0.1 failed | alpine gcloud image, tested with a throwaway pod first (#34) |
 | Rotation broke staging | staging CrashLoopBackOff, two staging deploys timed out | rotate every namespace that shares the secret (#33) |
 | gitleaks false positive on secret names | CI `secrets` failed on the evidence branch | allowlist for prefixed names only (#31) |
+| One request lost during a rollout | 1 × `000` in 1483 calls | `preStop` 25 s, BackendConfig draining (#37) |
+| No HTTPS | plain HTTP only | static IP, managed certificate for `<ip>.sslip.io` (#37) |
+| Rebuild with a hand-exported token | `401` in the middle of `terraform apply`, state not saved, tainted cluster | `up.sh` checks credentials and refuses the token (#37) |
+| CI could not create the new GKE objects | `v1.0.3` prod deploy: Forbidden on `managedcertificates`, `backendconfigs` | CI role extended (#38) |
 | Empty registry after a rebuild | a manual deploy of an old tag would find no image | manual deploys rebuild a missing image from the tag (#35) |
 | Teardown hung | namespaces stuck in Terminating after ESO was deleted first | delete the ESO namespace last (`ops/teardown.sh`) |
 
-What I would do next: HTTPS with a managed certificate, a slimmer base image (the current one is 487 MB), WAL archiving for point in time recovery, a longer `preStop` to remove the last timeout during deploys, and separate Secret Manager entries per environment so a staging rotation can never touch prod.
+What I would do next: a real domain and an HTTP to HTTPS redirect once the certificate is active, a slimmer base image (the current one is 487 MB), WAL archiving for point in time recovery, and separate Secret Manager entries per environment so a staging rotation can never touch prod.
