@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Student | Tokhtarov Daulet, `<student ID>` |
+| Student | Tokhtarov Daulet, S23067810 |
 | Repository | https://github.com/singirutempest-stack/dv-daulet-tokhtarov-8576-campus-platform |
 | Final release | `v1.0.3` (earlier tags: `v0.1.0`, `v0.2.0`, `v1.0.0`, `v1.0.1`, `v1.0.2`) |
 | Cloud | GCP, free trial credit |
@@ -404,7 +404,7 @@ Git and the image contain no secrets. gitleaks checks the whole history on every
 | Secrets | gitleaks 8.30.1, full history | `secrets` | yes |
 | Image | Trivy 0.69.3, HIGH and CRITICAL, `--ignore-unfixed` | `image` | yes |
 | Dependencies | pip-audit | `dependencies` | yes |
-| IaC | `trivy config` on Terraform, Kubernetes YAML and the Dockerfile | `iac` | yes |
+| IaC | `trivy config` on Terraform, Kubernetes YAML and the Dockerfile; `terraform fmt -check` and `terraform validate` on `infra/` | `iac` | yes |
 | Password policy | `ops/check-password-policy.sh` against the running app | `password-policy` | yes |
 | Tests | pytest | `test` | yes |
 
